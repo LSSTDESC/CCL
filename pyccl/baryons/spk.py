@@ -1,9 +1,157 @@
-"""SP(k) baryonic suppression model for pyccl.
+r"""SP(k) baryonic suppression model for ``pyccl``.
 
-References:
-        - Salcido et al. 2023, MNRAS 523, 2247
-            (https://doi.org/10.1093/mnras/stad1474)
-        - pyspk package: https://github.com/jemme07/pyspk
+SP(k) is a simulation-based model for the impact of baryon physics on the
+non-linear matter power spectrum (`Salcido et al. 2023
+<https://doi.org/10.1093/mnras/stad1474>`_, `arXiv:2305.09710
+<https://arxiv.org/abs/2305.09710>`_). It predicts the multiplicative
+suppression :math:`P_{\mathrm{bar}}(k, a) = P_{\mathrm{DMO}}(k, a)\,
+f_{\mathrm{SPk}}(k, a)` as a function of the mean halo baryon fraction
+:math:`f_b(M, z)/(\Omega_b/\Omega_m)` and redshift :math:`z = 1/a - 1`,
+calibrated on the ANTILLES suite of 400 hydrodynamical simulations to
+roughly percent-level accuracy across its calibrated domain
+(:math:`k \leq 12\,h\,\mathrm{Mpc}^{-1}` and :math:`0.125 \leq z \leq 3`).
+
+- Python implementation: `pyspk <https://github.com/jemme07/pyspk>`_
+  (minimum supported version: ``pyspk>=2.0.1``)
+- Upstream examples:
+  https://github.com/jemme07/pyspk/blob/main/examples/pySPk_Examples.ipynb
+- CCL integration demo:
+  https://github.com/LSSTDESC/CCL/blob/master/examples/spk_demo.ipynb
+
+.. rubric:: Units and Conventions
+
+- **Wavenumbers:** CCL uses non-:math:`h`-inverse units, so users pass
+  :math:`k` in :math:`\mathrm{Mpc}^{-1}`. Internally,
+  :class:`BaryonsSPK` converts to ``pyspk`` units
+  (:math:`h\,\mathrm{Mpc}^{-1}`) via
+  :math:`k\,[h\,\mathrm{Mpc}^{-1}] = k\,[\mathrm{Mpc}^{-1}] / h`.
+- **Spherical overdensity (``SO``):** ``200`` (default) or ``500``,
+  corresponding to halo masses :math:`M_{200c}` or :math:`M_{500c}` defined
+  within the radius enclosing 200 or 500 times the **critical density** of
+  the Universe.
+- **Halo masses:** ``fb_pivot``, ``m_pivot``, and ``M_halo`` are always in
+  units of :math:`M_\odot` (solar masses, without :math:`h`), consistent
+  with ``pyspk``.
+- **Baryon fractions:** ``fb_a``, ``epsilon``, and ``fb`` are dimensionless
+  ratios normalised by the universal baryon fraction,
+  :math:`f_b / (\Omega_b / \Omega_m)`.
+
+.. rubric:: Supported Relation Modes
+
+The relation mode controls the halo baryon-fraction parameterisation passed
+to ``pyspk``:
+
+- ``power_law`` (default):
+
+  .. math::
+
+     \frac{f_b}{\Omega_b / \Omega_m} =
+     a \left(\frac{M_{\mathrm{SO}}}{M_{\mathrm{pivot}}}\right)^{b}
+
+  with :math:`a = \mathrm{fb\_a}` (dimensionless normalisation at
+  :math:`M_{\mathrm{pivot}}`), :math:`b = \mathrm{fb\_pow}` (power-law
+  slope), and optional :math:`M_{\mathrm{pivot}} = \mathrm{fb\_pivot}` in
+  :math:`M_\odot` (default ``1.0``).
+
+- ``cosmo_power_law`` (redshift-dependent power law motivated by
+  `Akino et al. 2022 <https://doi.org/10.1093/pasj/psab115>`_):
+
+  .. math::
+
+     \frac{f_b}{\Omega_b / \Omega_m} =
+     \frac{\exp(\alpha)}{100}
+     \left(\frac{M_{\mathrm{SO}}}{10^{14}\,M_\odot}\right)^{\beta - 1}
+     \left(\frac{E(z)}{E(0.3)}\right)^{\gamma}
+
+  with :math:`\alpha` (log-space normalisation), :math:`\beta` (power-law
+  slope), :math:`\gamma` (redshift-evolution exponent), and
+  :math:`E(z) = H(z)/H_0` computed from the CCL
+  :class:`~pyccl.cosmology.Cosmology` via
+  :meth:`~pyccl.cosmology.Cosmology.h_over_h0`.
+  This relation is formulated for :math:`M_{500c}` (set ``SO=500`` when
+  using Akino et al. 2022 or ``pyspk`` observational priors;
+  :class:`BaryonsSPK` defaults to ``SO=200`` and evaluates at the chosen
+  ``SO``) and reproduces simulations well up to :math:`z \approx 1`.
+
+- ``double_power_law`` (redshift-dependent double power law):
+
+  .. math::
+
+     \frac{f_b}{\Omega_b / \Omega_m} =
+     \frac{1}{2}\,\epsilon
+     \left[\left(\frac{M_{\mathrm{SO}}}{M_{\mathrm{pivot}}}\right)^{\alpha} +
+     \left(\frac{M_{\mathrm{SO}}}{M_{\mathrm{pivot}}}\right)^{\beta}\right]
+     \left(\frac{E(z)}{E(0.3)}\right)^{\gamma}
+
+  with :math:`\epsilon` (dimensionless normalisation at
+  :math:`M_{\mathrm{pivot}} = \mathrm{m\_pivot}` in :math:`M_\odot`),
+  :math:`\alpha` and :math:`\beta` (low- and high-mass slopes),
+  :math:`\gamma` (redshift-evolution exponent), and :math:`E(z) = H(z)/H_0`
+  from the CCL :class:`~pyccl.cosmology.Cosmology`. Typically used with
+  ``SO=500`` (:math:`M_{500c}`).
+
+- ``binned``:
+  Pass tabulated halo masses ``M_halo`` (strictly increasing positive values
+  in :math:`M_\odot`, at least 2 points) and normalised baryon fractions
+  ``fb`` (positive :math:`f_b/(\Omega_b/\Omega_m)`, same length as
+  ``M_halo``) directly as keyword arguments to :class:`BaryonsSPK`.
+  ``pyspk`` interpolates :math:`\log_{10}(f_b)` vs
+  :math:`\log_{10}(M_{\mathrm{halo}})` using 1-D Akima interpolation. Set
+  ``extrapolate=True`` (default ``False``) to extrapolate beyond the
+  tabulated mass range; otherwise out-of-range masses evaluate to ``NaN``
+  in ``pyspk``. Note that this is a single 1-D redshift-independent
+  :math:`f_b(M)` curve applied at all evaluated redshifts.
+
+.. rubric:: Calibration Domain and Out-of-Range Behaviour
+
+SP(k) is calibrated over :math:`k \leq 12\,h\,\mathrm{Mpc}^{-1}` and
+:math:`0.125 \leq z \leq 3`. Evaluating at :math:`z < 0.125` (including
+:math:`z = 0`) extrapolates using the fitted redshift polynomial and emits a
+:class:`~pyccl.errors.CCLWarning` forwarded from ``pyspk``.
+
+When requested :math:`k` or :math:`z` exceeds the upper calibration bounds
+(:math:`k > 12\,h\,\mathrm{Mpc}^{-1}` or :math:`z > 3`),
+:class:`BaryonsSPK` applies configurable policies via ``k_out_of_range``
+(default ``"raise"``) and ``z_out_of_range`` (default ``"unity"``):
+
+.. list-table::
+   :header-rows: 1
+   :widths: 15 85
+
+   * - Value
+     - Behaviour
+   * - ``"raise"``
+     - Raise a ``ValueError`` if any requested value exceeds calibration.
+   * - ``"unity"``
+     - Return a suppression factor of 1.0 (no baryonic effect) for
+       out-of-range entries; computation proceeds for valid entries.
+   * - ``"nan"``
+     - Fill out-of-range entries with ``NaN``.
+
+Even within the calibrated :math:`(k, z)` domain, ``pyspk`` returns
+``NaN`` if the implied :math:`f_b` lies outside the ANTILLES training
+support (see ``pyspk.get_limits``). :meth:`BaryonsSPK.boost_factor`
+preserves these ``NaN`` entries, whereas
+:meth:`~pyccl.baryons.baryons_base.Baryons.include_baryonic_effects`
+automatically drops non-finite :math:`a`-rows and :math:`k`-columns with a
+:class:`~pyccl.errors.CCLWarning` so the output :class:`~pyccl.pk2d.Pk2D`
+spline remains finite.
+
+.. rubric:: Example
+
+.. code-block:: python
+
+   import pyccl as ccl
+
+   bar = ccl.BaryonsSPK(
+       SO=200,
+       relation_kind="power_law",
+       fb_a=0.4,
+       fb_pow=0.3,
+       fb_pivot=1e13,
+       k_out_of_range="unity",   # unity beyond calibration
+       z_out_of_range="nan",     # NaN for z > 3
+   )
 """
 
 __all__ = ("BaryonsSPK",)
@@ -119,47 +267,61 @@ def _normalize_relation_parameters(
 
 
 class BaryonsSPK(Baryons):
-    """SP(k) baryonic suppression model (Salcido et al. 2023).
+    r"""SP(k) baryonic suppression model (`Salcido et al. 2023
+    <https://doi.org/10.1093/mnras/stad1474>`_, `arXiv:2305.09710
+    <https://arxiv.org/abs/2305.09710>`_).
 
     Applies a multiplicative correction to the matter power spectrum:
-    ``P_bar(k, a) = P_DMO(k, a) * f_SPk(k, a)``.
+    :math:`P_{\mathrm{bar}}(k, a) = P_{\mathrm{DMO}}(k, a)\,
+    f_{\mathrm{SPk}}(k, a)`.
 
-    .. note:: Wavenumbers are in units of Mpc⁻¹ (CCL convention),
-              differently from the ``pyspk`` package (where they are
-              in h/Mpc). The conversion is handled internally.
+    .. note:: Wavenumbers are in units of :math:`\mathrm{Mpc}^{-1}` (CCL
+              convention), differently from the ``pyspk`` package (where
+              they are in :math:`h\,\mathrm{Mpc}^{-1}`). The conversion is
+              handled internally. Halo masses are in :math:`M_\odot`.
 
     Args:
-        SO (int): Spherical overdensity, ``200`` or ``500``.
-        relation_kind (str): Baryon-fraction relation. One of
-            ``power_law``, ``cosmo_power_law``, ``double_power_law``,
-            or ``binned``.
-        max_evaluator_cache_size (int): LRU cache size for pyspk
-            evaluator objects.
-        k_out_of_range (str): Out-of-range-k policy: ``raise``,
-            ``unity``, or ``nan``. Default ``raise``.
-        z_out_of_range (str): Out-of-range-z policy: ``raise``,
-            ``unity``, or ``nan``. Default ``unity``.
+        SO (:obj:`int`): Critical spherical overdensity, ``200``
+            (:math:`M_{200c}`) or ``500`` (:math:`M_{500c}`).
+            Defaults to ``200``.
+        relation_kind (:obj:`str`): Baryon-fraction relation. One of
+            ``"power_law"``, ``"cosmo_power_law"``,
+            ``"double_power_law"``, or ``"binned"``.
+            Defaults to ``"power_law"``.
+        max_evaluator_cache_size (:obj:`int`): LRU cache size for ``pyspk``
+            evaluator objects. Defaults to ``8``.
+        k_out_of_range (:obj:`str`): Policy for :math:`k` above
+            calibration (``> 12 h/Mpc``): ``"raise"``, ``"unity"``, or
+            ``"nan"``. Defaults to ``"raise"``.
+        z_out_of_range (:obj:`str`): Policy for :math:`z` above
+            calibration (``> 3``): ``"raise"``, ``"unity"``, or ``"nan"``.
+            Defaults to ``"unity"``.
         **relation_params: Keyword arguments for the chosen
             ``relation_kind``:
 
-            - ``power_law``: ``fb_a`` (float, dimensionless normalisation of
-              f_b/(Ωb/Ωm) at the pivot mass),
-              ``fb_pow`` (float, dimensionless power-law slope),
-              optional ``fb_pivot`` (float, pivot halo mass in M☉;
-              default ``1.0`` M☉).
-            - ``cosmo_power_law``: ``alpha`` (float, log-space normalisation),
-              ``beta`` (float, power-law slope),
-              ``gamma`` (float, redshift-evolution exponent).
-            - ``double_power_law``: ``epsilon`` (float, dimensionless
-              normalisation of f_b/(Ωb/Ωm) at ``m_pivot``),
-              ``alpha`` (float, low-mass slope),
-              ``beta`` (float, high-mass slope),
-              ``gamma`` (float, redshift-evolution exponent),
-              ``m_pivot`` (float, pivot halo mass in M☉).
-            - ``binned``: ``M_halo`` (array of halo masses in M☉),
-              ``fb`` (array of dimensionless baryon fractions
-              f_b/(Ωb/Ωm), same length as ``M_halo``),
-              optional ``extrapolate`` (default False).
+            - ``power_law``: ``fb_a`` (:obj:`float`, dimensionless
+              normalisation of :math:`f_b/(\Omega_b/\Omega_m)` at the pivot
+              mass), ``fb_pow`` (:obj:`float`, dimensionless power-law
+              slope), optional ``fb_pivot`` (:obj:`float`, pivot halo mass
+              in :math:`M_\odot`; defaults to ``1.0``).
+            - ``cosmo_power_law``: ``alpha`` (:obj:`float`, log-space
+              normalisation), ``beta`` (:obj:`float`, power-law slope),
+              ``gamma`` (:obj:`float`, redshift-evolution exponent).
+              Motivated by Akino et al. (2022) and typically used with
+              ``SO=500``.
+            - ``double_power_law``: ``epsilon`` (:obj:`float`,
+              dimensionless normalisation of :math:`f_b/(\Omega_b/\Omega_m)`
+              at ``m_pivot``), ``alpha`` (:obj:`float`, low-mass slope),
+              ``beta`` (:obj:`float`, high-mass slope), ``gamma``
+              (:obj:`float`, redshift-evolution exponent), ``m_pivot``
+              (:obj:`float`, pivot halo mass in :math:`M_\odot`).
+              Typically used with ``SO=500``.
+            - ``binned``: ``M_halo`` (array-like of strictly increasing
+              halo masses in :math:`M_\odot`, at least 2 points), ``fb``
+              (array-like of positive dimensionless baryon fractions
+              :math:`f_b/(\Omega_b/\Omega_m)`, same length as ``M_halo``,
+              applied as a 1-D redshift-independent relation), optional
+              ``extrapolate`` (:obj:`bool`; defaults to ``False``).
     """
 
     name = "SPK"  # pyright: ignore[reportAssignmentType]
@@ -392,16 +554,18 @@ class BaryonsSPK(Baryons):
         return fka
 
     def boost_factor(self, cosmo: Any, k: Any, a: Any) -> Any:
-        """SP(k) multiplicative suppression factor.
+        r"""SP(k) multiplicative suppression factor.
 
         Args:
             cosmo (:class:`~pyccl.cosmology.Cosmology`): Cosmological
                 parameters.
-            k (float or array): Wavenumber in Mpc^-1.
-            a (float or array): Scale factor.
+            k (:obj:`float` or `array`): Wavenumber (in
+                :math:`\mathrm{Mpc}^{-1}`).
+            a (:obj:`float` or `array`): Scale factor.
 
         Returns:
-            float or array: Suppression factor f_SP(k, a).
+            :obj:`float` or `array`: Suppression factor
+            :math:`f_{\mathrm{SPk}}(k, a)`.
         """
         fka = self._compute_suppression_grid(cosmo, k, a)
         if np.ndim(k) == 0:
@@ -423,11 +587,12 @@ class BaryonsSPK(Baryons):
         """Update SP(k) parameters. ``None`` values are left unchanged.
 
         Args:
-            SO (int): Spherical overdensity.
-            relation_kind (str): Baryon-fraction relation kind.
-            max_evaluator_cache_size (int): LRU cache size.
-            k_out_of_range (str): Out-of-range-k policy.
-            z_out_of_range (str): Out-of-range-z policy.
+            SO (:obj:`int`): Critical spherical overdensity (``200`` or
+                ``500``).
+            relation_kind (:obj:`str`): Baryon-fraction relation kind.
+            max_evaluator_cache_size (:obj:`int`): LRU cache size.
+            k_out_of_range (:obj:`str`): Out-of-range-k policy.
+            z_out_of_range (:obj:`str`): Out-of-range-z policy.
             **relation_params: Relation-specific parameters to update
                 (e.g. ``fb_a``, ``fb_pow`` for ``power_law``).
                 Only supplied keys are changed; others are preserved.
