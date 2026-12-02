@@ -25,8 +25,8 @@ dependencies:
   - wheel # for classy
   - cython < 3  # for classy
   - pip:
-      - scipy<1.14
-      - classy  # Note the benchmarks were generated with 2.9.4
+      # 3.4.3 loosens CLASS's default precision; linear P(k) changes by up to 1e-3 at k > 1/Mpc and benchmarks/test_correlation_MG.py fails
+      - classy<3.4.3  # Note the benchmarks were generated with 2.9.4
       - isitgr  # Note the benchmarks were generated with 1.0.2
       - velocileptors @ git+https://github.com/sfschen/velocileptors
       - baccoemu @ git+https://bitbucket.org/rangulo/baccoemu.git@master
@@ -34,4 +34,3 @@ dependencies:
       - dark_emulator @ git+https://github.com/DarkQuestCosmology/dark_emulator_public.git@main # Note the benchmarks were generated with 1.1.2
       - colossus
       - pyspk>=2.0.1
-      
