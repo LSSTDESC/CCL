@@ -175,7 +175,8 @@ Dark Emulator
 SP(k) baryons model
 -------------------
 
-The ``pyccl.BaryonsSPK`` wrapper requires the optional ``pyspk`` package.
+`Source code <https://github.com/jemme07/pyspk>`__. The ``pyccl.BaryonsSPK``
+wrapper requires the optional ``pyspk`` package. Installation:
 
 .. code-block:: bash
 
