@@ -1,4 +1,5 @@
 # Unreleased
+- Correct fourth-profile bias selection and its k axis in the two-halo trispectrum (#1332).
 
 ## Python library
 - Added `BaryonsSPK`, a new optional `pyspk>=2.0.1`-backed baryonic suppression
