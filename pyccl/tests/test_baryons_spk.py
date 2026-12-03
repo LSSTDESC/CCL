@@ -338,7 +338,9 @@ def test_spk_warnings_are_deduplicated_per_instance() -> None:
 def test_spk_validation_errors() -> None:
     """Validate constructor and relation-parameter error checks."""
     with pytest.raises(ValueError, match="SO"):
-        _power_law_model(SO=300)
+        ccl.BaryonsSPK(
+            SO=300, relation_kind="power_law", fb_a=0.4, fb_pow=0.3
+        )
     with pytest.raises(ValueError, match="relation_kind"):
         ccl.BaryonsSPK(relation_kind="unknown", fb_a=0.4, fb_pow=0.3)
     with pytest.raises(ValueError, match="relation_kind"):
@@ -362,7 +364,13 @@ def test_spk_validation_errors() -> None:
             fb=[0.12],
         )
     with pytest.raises(ValueError, match="fb_pivot"):
-        _power_law_model(fb_pivot=0.0)
+        ccl.BaryonsSPK(
+            SO=200,
+            relation_kind="power_law",
+            fb_a=0.4,
+            fb_pow=0.3,
+            fb_pivot=0.0,
+        )
     with pytest.raises(ValueError, match="m_pivot"):
         ccl.BaryonsSPK(
             SO=500,
@@ -434,10 +442,11 @@ def test_spk_warning_cache_resets_after_cap() -> None:
         warnings_builtin.WarningMessage(f"warn {i}", UserWarning, "spk.py", 1)
         for i in range(11)
     ]
-    with warnings_builtin.catch_warnings(record=True) as caught:
-        warnings_builtin.simplefilter("always")
-        bar._forward_pyspk_warnings(msgs)
+    with mock.patch.object(ccl.warnings, "_CCL_WARN_THRESHOLD", 1):
+        with warnings_builtin.catch_warnings(record=True) as caught:
+            warnings_builtin.simplefilter("always")
+            bar._forward_pyspk_warnings(msgs)
 
     ccl_msgs = [w for w in caught if issubclass(w.category, ccl.CCLWarning)]
     assert len(ccl_msgs) == 11
-    assert len(bar._forwarded_warning_messages) == 1
+    assert bar._forwarded_warning_messages == {"warn 10"}
