@@ -15,8 +15,6 @@ roughly percent-level accuracy across its calibrated domain
   (minimum supported version: ``pyspk>=2.0.1``)
 - Upstream examples:
   https://github.com/jemme07/pyspk/blob/main/examples/pySPk_Examples.ipynb
-- CCL integration demo:
-  https://github.com/LSSTDESC/CCL/blob/master/examples/spk_demo.ipynb
 
 .. rubric:: Units and Conventions
 
@@ -665,17 +663,10 @@ class BaryonsSPK(Baryons):
             pk_arr = pk_arr[:, finite_cols]
             fka = fka[:, finite_cols]
 
-        finite_rows = np.all(np.isfinite(fka), axis=1)
-        if not np.all(finite_rows):
-            a_arr = a_arr[finite_rows]
-            pk_arr = pk_arr[finite_rows, :]
-            fka = fka[finite_rows, :]
-
         if (
             np.any(nan_rows)
             or np.any(nan_cols)
             or not np.all(finite_cols)
-            or not np.all(finite_rows)
         ):
             _warn_ccl(
                 "SP(k) returned non-finite values on part of the Pk2D grid; "

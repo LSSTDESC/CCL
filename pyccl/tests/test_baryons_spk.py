@@ -8,6 +8,7 @@ from unittest import mock
 import numpy as np
 import pyccl as ccl
 import pytest  # pyright: ignore[reportMissingImports]
+from pyccl.baryons.spk import _normalize_relation_parameters
 
 from .test_cclobject import check_eq_repr_hash
 
@@ -332,3 +333,111 @@ def test_spk_warnings_are_deduplicated_per_instance() -> None:
         if issubclass(w.category, ccl.CCLWarning)
     }
     assert first_msgs.isdisjoint(second_msgs)
+
+
+def test_spk_validation_errors() -> None:
+    """Validate constructor and relation-parameter error checks."""
+    with pytest.raises(ValueError, match="SO"):
+        _power_law_model(SO=300)
+    with pytest.raises(ValueError, match="relation_kind"):
+        ccl.BaryonsSPK(relation_kind="unknown", fb_a=0.4, fb_pow=0.3)
+    with pytest.raises(ValueError, match="relation_kind"):
+        _normalize_relation_parameters("unknown", {})
+    with pytest.raises(ValueError, match="max_evaluator_cache_size"):
+        _power_law_model(max_evaluator_cache_size=0)
+    with pytest.raises(ValueError, match="Unknown parameters"):
+        _power_law_model(foo=1.0)
+    with pytest.raises(ValueError, match="Missing required parameters"):
+        ccl.BaryonsSPK(relation_kind="power_law", fb_a=0.4)
+    with pytest.raises(ValueError, match="finite"):
+        ccl.BaryonsSPK(
+            relation_kind="binned",
+            M_halo=[1.0e13, np.nan],
+            fb=[0.12, 0.15],
+        )
+    with pytest.raises(ValueError, match="same length"):
+        ccl.BaryonsSPK(
+            relation_kind="binned",
+            M_halo=[1.0e13, 1.0e14],
+            fb=[0.12],
+        )
+    with pytest.raises(ValueError, match="fb_pivot"):
+        _power_law_model(fb_pivot=0.0)
+    with pytest.raises(ValueError, match="m_pivot"):
+        ccl.BaryonsSPK(
+            SO=500,
+            relation_kind="double_power_law",
+            epsilon=0.3,
+            alpha=1.1,
+            beta=0.2,
+            gamma=0.5,
+            m_pivot=-1.0,
+        )
+
+
+def test_spk_invalid_k_and_a_raise() -> None:
+    """Non-positive or non-finite k and a inputs should raise ValueError."""
+    pytest.importorskip("pyspk")
+    bar = _power_law_model()
+    for bad_k in (-0.1, np.nan):
+        with pytest.raises(ValueError, match="`k`"):
+            bar.boost_factor(COSMO, bad_k, 0.8)
+    for bad_a in (0.0, np.nan):
+        with pytest.raises(ValueError, match="`a`"):
+            bar.boost_factor(COSMO, 0.5, bad_a)
+
+
+def test_spk_all_k_out_of_range() -> None:
+    """All-OOB k with k_out_of_range='unity' returns ones without eval."""
+    pytest.importorskip("pyspk")
+    bar = _power_law_model(k_out_of_range="unity")
+    fka = bar.boost_factor(COSMO, np.array([20.0, 30.0]), 0.8)
+    assert np.allclose(fka, np.ones(2), atol=0, rtol=1e-12)
+
+
+def test_spk_update_parameters_all_fields() -> None:
+    """update_parameters should update settings and switch relation_kind."""
+    pytest.importorskip("pyspk")
+    bar = _power_law_model()
+    bar.update_parameters(
+        SO=500,
+        max_evaluator_cache_size=2,
+        k_out_of_range="unity",
+        z_out_of_range="nan",
+        relation_kind="cosmo_power_law",
+        alpha=4.16,
+        beta=1.2,
+        gamma=0.39,
+    )
+    assert bar.SO == 500
+    assert bar.max_evaluator_cache_size == 2
+    assert bar.k_out_of_range == "unity"
+    assert bar.z_out_of_range == "nan"
+    assert bar.relation_kind == "cosmo_power_law"
+    assert bar.relation_params == {"alpha": 4.16, "beta": 1.2, "gamma": 0.39}
+
+
+def test_spk_evaluator_lru_cache_eviction() -> None:
+    """Evaluator LRU cache should evict oldest entry past capacity."""
+    pytest.importorskip("pyspk")
+    bar = _power_law_model(max_evaluator_cache_size=1)
+    _ = bar.boost_factor(COSMO, np.array([0.2, 0.5]), 0.8)
+    _ = bar.boost_factor(COSMO, np.array([0.3, 0.6]), 0.8)
+    assert len(bar._evaluator_cache) == 1
+
+
+def test_spk_warning_cache_resets_after_cap() -> None:
+    """Forwarded-warning deduplication cache resets after 10 messages."""
+    pytest.importorskip("pyspk")
+    bar = _power_law_model()
+    msgs = [
+        warnings_builtin.WarningMessage(f"warn {i}", UserWarning, "spk.py", 1)
+        for i in range(11)
+    ]
+    with warnings_builtin.catch_warnings(record=True) as caught:
+        warnings_builtin.simplefilter("always")
+        bar._forward_pyspk_warnings(msgs)
+
+    ccl_msgs = [w for w in caught if issubclass(w.category, ccl.CCLWarning)]
+    assert len(ccl_msgs) == 11
+    assert len(bar._forwarded_warning_messages) == 1
