@@ -122,6 +122,7 @@ jobs:
         # the exit status of make, so on macOS pip installs the ELF and `import isitgr` fails.
         # In addition, fortran/Makefile adds -static-libgcc & co. when gfortran >= 14 and libgfortran.a
         # exists, but conda-forge's gfortran 15 has no static libgomp.a, so the link fails.
+        # The rebuilt library records $CONDA_PREFIX/lib twice as LC_RPATH, which dyld rejects.
         # TODO: remove once https://github.com/mishakb/ISiTGR/issues/7 is fixed upstream.
         if: runner.os == 'macOS'
         run: |
@@ -133,6 +134,8 @@ jobs:
           rm -f "isitgr-${ver}/isitgr/isitgrlib.so"
           sed -i.bak 's/ -static-libgfortran -static-libquadmath -static-libgcc//' "isitgr-${ver}/fortran/Makefile"
           pip install -v --force-reinstall --no-deps "./isitgr-${ver}"
+          site=$(python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])")
+          install_name_tool -delete_rpath "$CONDA_PREFIX/lib" "$site/isitgr/isitgrlib.so" || true
           python -c "import isitgr; print('isitgr', isitgr.__version__, 'imported from', isitgr.__file__)"
 
       - name: Install CCL
@@ -158,6 +161,18 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path-to-lcov: lcov.info
+          parallel: true
+          flag-name: py${{ matrix.python-version }}
+
+  coverage-finish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Close parallel coverage build
+        uses: coverallsapp/github-action@v2
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          parallel-finished: true
 
   lint:
     runs-on: ubuntu-latest
