@@ -1,36 +1,37 @@
-name: test  # default testing environment name from conda-incubator
 channels:
   - conda-forge
   - nodefaults
 dependencies:
   - python
-  - gfortran  # for isitgr
+  - compilers
   - pip
   - setuptools
-  - setuptools_scm
+  - setuptools_scm < 10
   - cmake
   - gsl
   - fftw
   - swig
   - pyyaml
   - numpy < 2.4  # fast-pt uses np.trapz, which is deleted in numpy 2.4
-  - scipy < 1.14 # velocileptors uses functions removed in recent scipy versions
+  - scipy
   - camb
   - fast-pt
   - pytest
   - pytest-cov
+  - flake8
   - pytables  # for baccoemu
   - pyfftw  # for velocileptors
   - george  # for dark_emu
-  - wheel # for classy
-  - cython < 3  # for classy
+  - wheel  # for classy
+  - cython  # for classy
   - pip:
       # 3.4.3 loosens CLASS's default precision; linear P(k) changes by up to 1e-3 at k > 1/Mpc and benchmarks/test_correlation_MG.py fails
       - classy<3.4.3  # Note the benchmarks were generated with 2.9.4
-      - isitgr  # Note the benchmarks were generated with 1.0.2
+      # Omit from direct pip install on macOS (https://github.com/mishakb/ISiTGR/issues/7); rebuilt from source in macOS CI
+      - isitgr ; sys_platform == 'linux'  # Note the benchmarks were generated with 1.0.2
       - velocileptors @ git+https://github.com/sfschen/velocileptors
       - baccoemu @ git+https://bitbucket.org/rangulo/baccoemu.git@master
       - MiraTitanHMFemulator
-      - dark_emulator @ git+https://github.com/DarkQuestCosmology/dark_emulator_public.git@main # Note the benchmarks were generated with 1.1.2
+      - dark_emulator @ git+https://github.com/DarkQuestCosmology/dark_emulator_public.git@main  # Note the benchmarks were generated with 1.1.2
       - colossus
       - pyspk>=2.0.1

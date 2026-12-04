@@ -28,7 +28,7 @@ For a quick development cycle:
 .. code-block:: bash
 
    # 1. Active environment
-   $ conda activate test
+   $ conda activate ccl-dev
 
    # 2. Make changes to Python or C files
 
@@ -157,9 +157,9 @@ benchmark and unit tests. You can check the status of your builds by following t
 request page. If your build errors or fails, you can scroll through the log to find out what went wrong.
 Warnings from ``flake8`` will result in the tests not passing.
 
-What GHA does is dictated by the contents of the ``.github/`` folder in the CCL repo.
-Inside that folder you will find an ``environment.yml`` file, which contains a list of all packages
-needed by GHA to run the tests. You will need to edit it if any new code you've implemented introduces a
+What GHA does is dictated by ``.github/workflows/ci.yml`` and the top-level ``environment.yml`` file.
+The ``environment.yml`` file at the repository root contains the list of all packages
+used by developers and by GHA to build CCL and run the tests. You will need to edit it if any new code you've implemented introduces a
 new dependency. The file ``.github/workflows/ci.yml`` then contains the series of steps that GHA will
 take to run all tests.
 

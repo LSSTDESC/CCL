@@ -8,7 +8,7 @@ you want to use CCL with Boltzmann codes like ``CLASS`` or ``CAMB``, carry out
 perturbation theory calculations with ``FAST-PT`` or ``velocileptors``, or make
 use some of the emulators implemented, you will need to make sure these packages
 are installed as well. A list of all current alternative dependencies can be
-found `here <https://github.com/LSSTDESC/CCL/blob/master/.github/environment.yml>`__.
+found `here <https://github.com/LSSTDESC/CCL/blob/master/environment.yml>`__.
 See the instructions for :ref:`boltzmann-codes`, :ref:`getting-pt`, and
 :ref:`getting-emus` below.
 

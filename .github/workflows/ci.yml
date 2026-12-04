@@ -29,14 +29,16 @@ concurrency:
 
 env:
   CACHE_NUMBER: 1  # increase to reset cache manually
-  CONDA_ENV: .github/environment.yml
+  ENVIRONMENT_FILE: environment.yml
 
 jobs:
   build:
     runs-on: ${{ matrix.os }}
+    env:
+      PIP_CACHE_DIR: ${{ runner.temp }}/pip-cache
     defaults:
       run:
-        shell: bash -l {0}
+        shell: bash -el {0}
 
     permissions:
       contents: read
@@ -47,83 +49,62 @@ jobs:
       matrix:
         os: ${{ (github.event.inputs.os == 'all' || github.event.inputs.os == '') && fromJSON('["macos-latest", "ubuntu-latest"]') || fromJSON(format('["{0}"]', github.event.inputs.os)) }}
         python-version: ${{ github.event.inputs.python-version != '' && fromJSON(format('["{0}"]', github.event.inputs.python-version)) || fromJSON('["3.10", "3.11", "3.12", "3.13", "3.14"]') }}
-        include:
-          - os: macos-latest
-            label: osx-64
-            prefix: /Users/runner/miniconda3
-
-          - os: ubuntu-latest
-            label: linux-64
-            prefix: /usr/share/miniconda3
 
     steps:
 
       - name: Checkout CCL repository
         uses: actions/checkout@v6
 
-      - name: Set up conda
-        uses: conda-incubator/setup-miniconda@v4
-        with:
-          channels: conda-forge
-          conda-remove-defaults: true
-          show-channel-urls: true
-          miniforge-version: latest
-          miniforge-variant: Miniforge3
-          python-version: ${{ matrix.python-version }}
+      - name: Set current date as environment variable
+        shell: bash {0}
+        run: echo "TODAY=$(date +'%Y.%m.%d')" >> "$GITHUB_ENV"
 
-      - name: "macOS: set env variables"
-        if: matrix.label == 'osx-64'
+      - name: "macOS: set SDK environment variables"
+        if: runner.os == 'macOS'
+        shell: bash {0}
         run: |
-          echo "DYLD_FALLBACK_LIBRARY_PATH=${CONDA_PREFIX}/lib" >> $GITHUB_ENV
           SDKROOT=$(xcrun --sdk macosx --show-sdk-path)
           echo "SDKROOT: ${SDKROOT}"
-          echo "SDKROOT=${SDKROOT}" >> $GITHUB_ENV
-          echo "CONDA_BUILD_SYSROOT=${SDKROOT}" >> $GITHUB_ENV
-          echo "CFLAGS=-I${SDKROOT}/usr/include" >> $GITHUB_ENV
-          echo "LDFLAGS=-L${SDKROOT}/usr/lib" >> $GITHUB_ENV
-
-      - name: Set current date as environment variable
-        run: echo "TODAY=$(date +'%Y.%m.%d')" >> $GITHUB_ENV
-
-      - name: Get cached environment
-        uses: actions/cache@v5
-        id: cache
-        with:
-          path: ${{ matrix.prefix }}
-          key:
-            conda-py${{ matrix.python-version }}-${{
-            matrix.os }}--${{
-            hashFiles(env.CONDA_ENV) }}-${{
-            hashFiles('setup.py') }}--${{
-            env.TODAY }}-${{
-            env.CACHE_NUMBER }}
-
-      - name: Install environment packages
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          export MAMBA_NO_BANNER=1  # hide mamba banner from output
-          environment_file="${{ env.CONDA_ENV }}"
-          if [[ "${{ runner.os }}" == "macOS" ]]; then
-            environment_file="${RUNNER_TEMP}/environment.yml"
-            # Omit isitgr until its bundled Linux binary and macOS linking issues are fixed.
-            # See https://github.com/mishakb/ISiTGR/issues/7.
-            grep -viE '^[[:space:]]*-[[:space:]]+isitgr([^[:alnum:]_.-]|$)' \
-              "${{ env.CONDA_ENV }}" > "${environment_file}"
-          fi
-          mamba env update --file "${environment_file}" --prune
-
-      - name: Get pip cache dir
-        id: pip-cache
-        run: echo "dir=$(pip cache dir)" >> $GITHUB_OUTPUT
+          echo "SDKROOT=${SDKROOT}" >> "$GITHUB_ENV"
+          echo "CONDA_BUILD_SYSROOT=${SDKROOT}" >> "$GITHUB_ENV"
 
       - name: Cache pip packages
         uses: actions/cache@v5
         with:
-          path: ${{ steps.pip-cache.outputs.dir }}
-          key: pip-py${{ matrix.python-version }}-${{ runner.os }}-${{ hashFiles('**/environment.yml') }}-${{ hashFiles('setup.py') }}
+          path: ${{ env.PIP_CACHE_DIR }}
+          key: pip-py${{ matrix.python-version }}-${{ runner.os }}-${{ hashFiles(env.ENVIRONMENT_FILE) }}-${{ hashFiles('setup.py') }}
           restore-keys: |
             pip-py${{ matrix.python-version }}-${{ runner.os }}-
             pip-${{ runner.os }}-
+
+      - name: Set up micromamba
+        uses: mamba-org/setup-micromamba@v3
+        with:
+          environment-file: ${{ env.ENVIRONMENT_FILE }}
+          environment-name: ccl-dev
+          create-args: python=${{ matrix.python-version }}.*
+          init-shell: bash
+          cache-downloads: true
+          cache-environment: true
+          cache-environment-key: ccl-dev-${{ env.TODAY }}-${{ env.CACHE_NUMBER }}
+
+      - name: "macOS: set library fallback path"
+        if: runner.os == 'macOS'
+        run: echo "DYLD_FALLBACK_LIBRARY_PATH=${CONDA_PREFIX}/lib" >> "$GITHUB_ENV"
+
+      - name: Verify Python version
+        run: |
+          python - <<'PY'
+          import sys
+          spec = "${{ matrix.python-version }}"
+          expected = tuple(int(x) for x in spec.split("."))
+          actual = sys.version_info[:2]
+          print(f"Expected {spec}, got {sys.version} ({sys.executable})")
+          if actual != expected:
+              raise SystemExit(
+                  f"Python mismatch: expected {expected}, got {actual}"
+              )
+          PY
 
       - name: Rebuild isitgr from source (macOS)
         # The isitgr sdist ships a prebuilt Linux ELF (isitgr/isitgrlib.so) and its setup.py ignores
@@ -134,25 +115,25 @@ jobs:
         # TODO: remove once https://github.com/mishakb/ISiTGR/issues/7 is fixed upstream.
         if: runner.os == 'macOS'
         run: |
-          ver=$(pip show isitgr 2>/dev/null | awk '/^Version:/{print $2}' || true)
-          ver=${ver:-1.6.5}
-          mkdir -p "$RUNNER_TEMP/isitgr_src" && cd "$RUNNER_TEMP/isitgr_src"
-          pip download "isitgr==${ver}" --no-deps --no-binary :all: -d .
-          tar xzf "isitgr-${ver}.tar.gz"
-          rm -f "isitgr-${ver}/isitgr/isitgrlib.so"
-          sed -i.bak 's/ -static-libgfortran -static-libquadmath -static-libgcc//' "isitgr-${ver}/fortran/Makefile"
-          pip install -v --force-reinstall --no-deps "./isitgr-${ver}"
-          site=$(python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])")
-          install_name_tool -delete_rpath "$CONDA_PREFIX/lib" "$site/isitgr/isitgrlib.so" || true
-          python -c "import isitgr; print('isitgr', isitgr.__version__, 'imported from', isitgr.__file__)"
+          if ! python -c "import isitgr" >/dev/null 2>&1; then
+            mkdir -p "$RUNNER_TEMP/isitgr_src" && cd "$RUNNER_TEMP/isitgr_src"
+            pip download isitgr --no-deps --no-binary :all: -d .
+            tarball=$(ls isitgr-*.tar.gz)
+            tar xzf "$tarball"
+            srcdir="${tarball%.tar.gz}"
+            rm -f "$srcdir/isitgr/isitgrlib.so"
+            sed -i.bak 's/ -static-libgfortran -static-libquadmath -static-libgcc//' "$srcdir/fortran/Makefile"
+            pip install -v --force-reinstall --no-deps "./$srcdir"
+            site=$(python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])")
+            install_name_tool -delete_rpath "$CONDA_PREFIX/lib" "$site/isitgr/isitgrlib.so" || true
+          fi
 
       - name: Install CCL
         run: pip install -v -e .
 
-      - name: Verify isitgr is usable on Linux
-        if: runner.os == 'Linux'
+      - name: Verify isitgr is usable
         run: |
-          python -c "import pyccl; import isitgr; print('isitgr:', isitgr.__file__)"
+          python -c "import pyccl, isitgr; print('isitgr', isitgr.__version__, isitgr.__file__)"
 
       - name: Full compilation (to run C-level benchmarks)
         run: |
@@ -169,7 +150,7 @@ jobs:
           OMP_NUM_THREADS=2 pytest -vv benchmarks --cov=pyccl --cov-report=lcov:lcov.info --cov-append
 
       - name: Code coverage
-        if: matrix.label == 'linux-64'
+        if: runner.os == 'Linux'
         uses: coverallsapp/github-action@v2
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}

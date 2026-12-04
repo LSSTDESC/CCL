@@ -24,8 +24,8 @@ For detailed instructions on setting up your development environment, testing, a
 
 ```bash
 # Create conda environment from the project specification
-conda env create -f .github/environment.yml
-conda activate test
+conda env create -n ccl-dev -f environment.yml
+conda activate ccl-dev
 
 # Install CCL in development mode
 pip install -v -e .
@@ -35,7 +35,7 @@ pip install -v -e .
 
 ```bash
 # Data cycle
-conda activate test
+conda activate ccl-dev
 # ... edit files ...
 pip install -v -e .  # Rebuild if C files changed
 flake8 pyccl/
@@ -45,14 +45,14 @@ OMP_NUM_THREADS=2 pytest -vv pyccl
 ## Updating dependencies
 
 
-To upgrade the project dependencies defined in [`.github/environment.yml`](.github/environment.yml):
+To upgrade the project dependencies defined in [`environment.yml`](environment.yml):
 
 ```bash
 # Update the conda environment from the YAML (reinstalls pip entries too)
-conda env update -f .github/environment.yml --prune
+conda env update -n ccl-dev -f environment.yml --prune
 
-# Activate the environment (name is `test` by default in the YAML)
-conda activate test
+# Activate the environment
+conda activate ccl-dev
 ```
 
 - Notes:
@@ -61,18 +61,20 @@ conda activate test
 
 ```bash
 # Reinstall/upgrade pip packages listed in the YAML (example)
-pip install --upgrade classy isitgr \
+pip install --upgrade 'classy<3.4.3' 'isitgr ; sys_platform == "linux"' \
    'velocileptors @ git+https://github.com/sfschen/velocileptors' \
    'baccoemu @ git+https://bitbucket.org/rangulo/baccoemu.git@master' \
-   MiraTitanHMFemulator dark_emulator colossus
+   MiraTitanHMFemulator \
+   'dark_emulator @ git+https://github.com/DarkQuestCosmology/dark_emulator_public.git@main' \
+   colossus 'pyspk>=2.0.1'
 ```
 
 - If you prefer to recreate the environment from scratch:
 
 ```bash
-conda env remove -n test
-conda env create -f .github/environment.yml
-conda activate test
+conda env remove -n ccl-dev
+conda env create -n ccl-dev -f environment.yml
+conda activate ccl-dev
 ```
 
 - Reminder: pip-installed packages come from PyPI or the specified VCS URLs and are unaffected by conda channels; the YAML's `channels:` controls only conda package resolution.
