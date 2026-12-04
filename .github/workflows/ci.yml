@@ -28,7 +28,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  CACHE_NUMBER: 0  # increase to reset cache manually
+  CACHE_NUMBER: 1  # increase to reset cache manually
   CONDA_ENV: .github/environment.yml
 
 jobs:
@@ -102,7 +102,15 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           export MAMBA_NO_BANNER=1  # hide mamba banner from output
-          mamba env update --file ${{ env.CONDA_ENV }} --prune
+          environment_file="${{ env.CONDA_ENV }}"
+          if [[ "${{ runner.os }}" == "macOS" ]]; then
+            environment_file="${RUNNER_TEMP}/environment.yml"
+            # Omit isitgr until its bundled Linux binary and macOS linking issues are fixed.
+            # See https://github.com/mishakb/ISiTGR/issues/7.
+            grep -viE '^[[:space:]]*-[[:space:]]+isitgr([^[:alnum:]_.-]|$)' \
+              "${{ env.CONDA_ENV }}" > "${environment_file}"
+          fi
+          mamba env update --file "${environment_file}" --prune
 
       - name: Get pip cache dir
         id: pip-cache
@@ -140,6 +148,11 @@ jobs:
 
       - name: Install CCL
         run: pip install -v -e .
+
+      - name: Verify isitgr is usable on Linux
+        if: runner.os == 'Linux'
+        run: |
+          python -c "import pyccl; import isitgr; print('isitgr:', isitgr.__file__)"
 
       - name: Full compilation (to run C-level benchmarks)
         run: |
