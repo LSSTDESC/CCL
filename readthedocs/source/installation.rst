@@ -172,6 +172,15 @@ Dark Emulator
 
    $ python3 -m pip install dark_emulator==1.1.2
 
+SP(k) baryons model
+-------------------
+
+`Source code <https://github.com/jemme07/pyspk>`__. Installation:
+
+.. code-block:: bash
+
+   $ python3 -m pip install "pyspk>=2.0.1"
+
 
 .. _getting-cmake:
 
