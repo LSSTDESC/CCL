@@ -4,7 +4,7 @@ Based on the project analysis, here's how to set up your shell session for CCL d
 
 ## Project Overview
 CCL (Core Cosmology Library) is a Python package with C/C++ extensions built using:
-- **Python 3.10+** with setuptools
+- **Python 3.11+** with setuptools
 - **CMake** build system for C/C++ components
 - **SWIG** for Python-C bindings
 - **GSL** (GNU Scientific Library) and **FFTW** dependencies
@@ -78,4 +78,3 @@ conda activate ccl-dev
 ```
 
 - Reminder: pip-installed packages come from PyPI or the specified VCS URLs and are unaffected by conda channels; the YAML's `channels:` controls only conda package resolution.
-

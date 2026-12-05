@@ -12,7 +12,8 @@ found `here <https://github.com/LSSTDESC/CCL/blob/master/environment.yml>`__.
 See the instructions for :ref:`boltzmann-codes`, :ref:`getting-pt`, and
 :ref:`getting-emus` below.
 
-CCL works on Linux or Mac OS. Windows installation is not supported.
+CCL works on Linux or Mac OS and requires ``Python`` 3.11 or newer.
+Windows installation is not supported.
 
 Once installed, you can take CCL for a spin by following the :ref:`quickstart`
 instructions.

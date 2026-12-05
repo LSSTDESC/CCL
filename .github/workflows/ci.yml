@@ -9,9 +9,16 @@ on:
   workflow_dispatch:
     inputs:
       python-version:
-        description: 'Python version to test (leave empty for all)'
+        description: 'Python version to test'
         required: false
-        type: string
+        type: choice
+        options:
+          - all
+          - '3.11'
+          - '3.12'
+          - '3.13'
+          - '3.14'
+        default: all
       os:
         description: 'OS to test on'
         required: false
@@ -46,7 +53,7 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ (github.event.inputs.os == 'all' || github.event.inputs.os == '') && fromJSON('["macos-latest", "ubuntu-latest"]') || fromJSON(format('["{0}"]', github.event.inputs.os)) }}
-        python-version: ${{ github.event.inputs.python-version != '' && fromJSON(format('["{0}"]', github.event.inputs.python-version)) || fromJSON('["3.10", "3.11", "3.12", "3.13", "3.14"]') }}
+        python-version: ${{ github.event.inputs.python-version != '' && github.event.inputs.python-version != 'all' && fromJSON(format('["{0}"]', github.event.inputs.python-version)) || fromJSON('["3.11", "3.12", "3.13", "3.14"]') }}
 
     steps:
 

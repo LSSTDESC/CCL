@@ -28,7 +28,7 @@ sure that your ``PYTHONPATH`` environment variable is not set, then run:
    # Install CCL in development mode
    $ pip install --no-build-isolation -v -e .
 
-If you prefer a manual setup or virtualenv:
+If you prefer a manual setup or virtualenv (using ``Python`` 3.11 or newer):
 
 .. code-block:: bash
 
@@ -36,7 +36,7 @@ If you prefer a manual setup or virtualenv:
    $ brew install cmake swig gsl fftw
    # or: sudo apt-get install cmake swig libgsl-dev libfftw3-dev
 
-   # Create virtual environment
+   # Create virtual environment (requires Python >= 3.11)
    $ python3 -m venv venv
    $ source venv/bin/activate
 

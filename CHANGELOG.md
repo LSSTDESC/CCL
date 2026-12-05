@@ -1,6 +1,7 @@
 # Unreleased
 
 ## Python library
+- Require Python 3.11 or newer (drop support for Python 3.10).
 - Added `BaryonsSPK`, a new optional `pyspk>=2.0.1`-backed baryonic suppression
   wrapper with configurable SP(k) relation modes and out-of-bounds policies.
 
