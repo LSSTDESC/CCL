@@ -13,18 +13,21 @@ dependencies:
   - fftw
   - swig
   - pyyaml
-  - numpy < 2.4  # fast-pt uses np.trapz, which is deleted in numpy 2.4
+  - numpy
   - scipy
   - camb
   - fast-pt
   - pytest
   - pytest-cov
   - flake8
-  - pytables  # for baccoemu
   - pyfftw  # for velocileptors
   - george  # for dark_emu
   - wheel  # for classy
   - cython  # for classy
+  - flit-core>=3.2,<4
+  - h5py  # for baccoemu
+  - jax  # for baccoemu
+  - jaxlib  # for baccoemu
   - pip:
       # 3.4.3 loosens CLASS's default precision; linear P(k) changes by up to 1e-3 at k > 1/Mpc and benchmarks/test_correlation_MG.py fails
       - classy<3.4.3  # Note the benchmarks were generated with 2.9.4
