@@ -1,4 +1,5 @@
 # Unreleased
+- Use c/H0 in comoving volumes for curved cosmologies (#1330).
 
 ## Python library
 - Added `BaryonsSPK`, a new optional `pyspk>=2.0.1`-backed baryonic suppression
