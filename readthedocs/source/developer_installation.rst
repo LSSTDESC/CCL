@@ -13,18 +13,22 @@ code, you will need to force CCL to recompile the code (and copy the resulting
 ``.so`` into the ``Python`` package) by rerunning the command below.
 
 To install CCL using a ``pip`` developer installation, it is recommended to use
-a Conda environment to manage dependencies (matching the CI environment).
+a Conda environment to manage dependencies (matching the CI environment). Make
+sure that your ``PYTHONPATH`` environment variable is not set, then run:
 
 .. code-block:: bash
 
+   $ git clone https://github.com/LSSTDESC/CCL.git
+   $ cd CCL
+
    # Create conda environment from the project specification
-   $ conda env create -f .github/environment.yml
-   $ conda activate test
+   $ conda env create -n ccl-dev -f environment.yml
+   $ conda activate ccl-dev
 
    # Install CCL in development mode
-   $ pip install -v -e .
+   $ pip install --no-build-isolation -v -e .
 
-If you prefer a manual setup or virtualenv:
+If you prefer a manual setup or virtualenv (using ``Python`` 3.11 or newer):
 
 .. code-block:: bash
 
@@ -32,7 +36,7 @@ If you prefer a manual setup or virtualenv:
    $ brew install cmake swig gsl fftw
    # or: sudo apt-get install cmake swig libgsl-dev libfftw3-dev
 
-   # Create virtual environment
+   # Create virtual environment (requires Python >= 3.11)
    $ python3 -m venv venv
    $ source venv/bin/activate
 
@@ -89,36 +93,3 @@ To uninstall ``CCL`` in developer mode, simply type
 .. code-block:: bash
 
    $ pip uninstall pyccl
-
-
-Bootstrapping a CCL Development Environment with ``conda``
-==========================================================
-
-One of the easier ways to get started with CCL development is to use
-``conda-forge`` to provide the third-party requirements above and the necessary
-compilers. The following commands will get you started with a ``conda-forge``-based
-development environment. Note that before you start, make sure to follow the
-`conda-forge instructions <https://conda-forge.org/docs/user/introduction.html#how-can-i-install-packages-from-conda-forge>`_
-for use and that your ``PYTHONPATH`` variable is not set.
-
-Then do the following
-
-.. code-block:: bash
-
-   $ conda create -n ccl-dev compilers cmake swig pyccl pytest flake8
-   $ conda activate ccl-dev
-   $ conda uninstall pyccl --force
-   $ git clone https://github.com/LSSTDESC/CCL.git
-   $ cd CCL
-   $ pip install --no-deps -e .
-
-This set of commands leaves a copy of the compiled ``C`` extension in the checked out
-copy of the code, e.g.,
-
-.. code-block:: bash
-
-   $ ls pyccl/*.so
-   pyccl/_ccllib.so
-
-If you make changes to the ``C`` library or checkout a new branch, simply rerun
-``pip install --no-deps -e .`` to rebuild the library.
