@@ -34,8 +34,6 @@ env:
 jobs:
   build:
     runs-on: ${{ matrix.os }}
-    env:
-      PIP_CACHE_DIR: ${{ runner.temp }}/pip-cache
     defaults:
       run:
         shell: bash -el {0}
@@ -55,9 +53,11 @@ jobs:
       - name: Checkout CCL repository
         uses: actions/checkout@v6
 
-      - name: Set current date as environment variable
+      - name: Configure job environment
         shell: bash {0}
-        run: echo "TODAY=$(date +'%Y.%m.%d')" >> "$GITHUB_ENV"
+        run: |
+          echo "TODAY=$(date +'%Y.%m.%d')" >> "$GITHUB_ENV"
+          echo "PIP_CACHE_DIR=${RUNNER_TEMP}/pip-cache" >> "$GITHUB_ENV"
 
       - name: "macOS: set SDK environment variables"
         if: runner.os == 'macOS'
@@ -71,7 +71,7 @@ jobs:
       - name: Cache pip packages
         uses: actions/cache@v5
         with:
-          path: ${{ env.PIP_CACHE_DIR }}
+          path: ${{ runner.temp }}/pip-cache
           key: pip-py${{ matrix.python-version }}-${{ runner.os }}-${{ hashFiles(env.ENVIRONMENT_FILE) }}-${{ hashFiles('setup.py') }}
           restore-keys: |
             pip-py${{ matrix.python-version }}-${{ runner.os }}-
