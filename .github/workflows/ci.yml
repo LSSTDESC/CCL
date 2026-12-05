@@ -129,7 +129,7 @@ jobs:
           fi
 
       - name: Install CCL
-        run: pip install -v -e .
+        run: pip install --no-build-isolation -v -e .
 
       - name: Verify isitgr is usable
         run: |

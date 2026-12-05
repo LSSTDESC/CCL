@@ -28,7 +28,7 @@ conda env create -n ccl-dev -f environment.yml
 conda activate ccl-dev
 
 # Install CCL in development mode
-pip install -v -e .
+pip install --no-build-isolation -v -e .
 ```
 
 ### Quick Development Cycle
@@ -37,7 +37,7 @@ pip install -v -e .
 # Data cycle
 conda activate ccl-dev
 # ... edit files ...
-pip install -v -e .  # Rebuild if C files changed
+pip install --no-build-isolation -v -e .  # Rebuild if C files changed
 flake8 pyccl/
 OMP_NUM_THREADS=2 pytest -vv pyccl
 ```

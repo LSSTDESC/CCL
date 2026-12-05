@@ -26,7 +26,7 @@ sure that your ``PYTHONPATH`` environment variable is not set, then run:
    $ conda activate ccl-dev
 
    # Install CCL in development mode
-   $ pip install -v -e .
+   $ pip install --no-build-isolation -v -e .
 
 If you prefer a manual setup or virtualenv:
 

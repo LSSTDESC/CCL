@@ -8,6 +8,7 @@ dependencies:
   - setuptools
   - setuptools_scm < 10
   - cmake
+  - pkg-config
   - gsl
   - fftw
   - swig

@@ -33,7 +33,7 @@ For a quick development cycle:
    # 2. Make changes to Python or C files
 
    # 3. If C files changed, rebuild
-   $ pip install -v -e .
+   $ pip install --no-build-isolation -v -e .
 
    # 4. Run relevant tests
    $ pytest -vv pyccl/tests/test_yourmodule.py
