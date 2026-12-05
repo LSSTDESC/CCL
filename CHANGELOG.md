@@ -1,4 +1,5 @@
 # Unreleased
+- Reject negative neutrino masses before splitting or filtering them (#1329).
 
 ## Python library
 - Added `BaryonsSPK`, a new optional `pyspk>=2.0.1`-backed baryonic suppression
