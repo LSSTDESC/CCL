@@ -117,6 +117,38 @@ def test_cov_NG_errors(typ):
               integration_method='cag_cuad')
 
 
+@pytest.mark.parametrize("typ", ['cNG', 'SSC'])
+@pytest.mark.parametrize("method", ['qag_quad', 'spline'])
+@pytest.mark.parametrize("plateau", [0.0, 4e-4])
+@pytest.mark.parametrize("supports", [
+    # All four supports disjoint
+    [(100., 300.), (600., 1000.), (100., 300.), (600., 1000.)],
+    # Each pair overlaps, the two pairs are disjoint
+    [(100., 300.), (100., 300.), (600., 1000.), (600., 1000.)]])
+def test_cov_NG_empty_support(typ, method, plateau, supports):
+    # The covariance is zero when the four supports have no common point. A
+    # plateau below the 5e-4 support cut leaves the kernels non-zero outside
+    # their supports.
+    chi = np.linspace(10., 1500., 1491)
+    tracers = []
+    for chimin, chimax in supports:
+        w = np.where((chi >= chimin) & (chi <= chimax), 1., plateau)
+        t = ccl.Tracer()
+        t.add_tracer(COSMO, kernel=(chi, w))
+        tracers.append(t)
+    kwargs = dict(ell=np.array([2., 20., 200.]), t_of_kk_a=get_tk3d(1, 1),
+                  tracer3=tracers[2], tracer4=tracers[3],
+                  integration_method=method)
+    if typ == 'cNG':
+        cov = ccl.angular_cl_cov_cNG(COSMO, tracers[0], tracers[1], **kwargs)
+    else:
+        a_s = np.linspace(0.1, 1., 1024)
+        cov = ccl.angular_cl_cov_SSC(COSMO, tracers[0], tracers[1],
+                                     sigma2_B=(a_s, np.ones_like(a_s)),
+                                     **kwargs)
+    assert np.all(cov == 0)
+
+
 def test_Sigma2B():
     # Check projected variance calculation against
     # explicit integration
