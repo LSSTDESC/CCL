@@ -245,6 +245,7 @@ def hubble_distance(cosmo, a):
     D_H : float or (na,) ``numpy.ndarray``
         Hubble distance.
     """
+    a = np.asarray(a)
     return (1/a - 1) * physical_constants.CLIGHT_HMPC / cosmo["h"]
 
 

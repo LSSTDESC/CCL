@@ -110,6 +110,21 @@ def test_background_comoving_volume(Omega_k):
 
 
 @pytest.mark.parametrize('a', AVALS)
+def test_background_hubble_distance(a):
+    """Tests that the Hubble distance matches c*z/H0."""
+    val = ccl.hubble_distance(COSMO, a)
+    assert np.all(np.isfinite(val))
+    assert np.shape(val) == np.shape(a)
+
+    z = 1/np.asarray(a) - 1
+    val_expected = z * ccl.physical_constants.CLIGHT_HMPC / COSMO['h']
+    assert np.allclose(val, val_expected, atol=0, rtol=1e-10)
+
+    # The Cosmology method gives the same result
+    assert np.allclose(COSMO.hubble_distance(a), val, atol=0, rtol=0)
+
+
+@pytest.mark.parametrize('a', AVALS)
 @pytest.mark.parametrize('kind', [
     'matter',
     'dark_energy',
