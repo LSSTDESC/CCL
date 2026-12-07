@@ -109,7 +109,7 @@ def test_background_comoving_volume(Omega_k):
     assert np.allclose(vdv, V, atol=0, rtol=1e-7)
 
 
-@pytest.mark.parametrize('a', [1, 1.0, 0.8, np.array([0.2, 0.4])])
+@pytest.mark.parametrize('a', AVALS)
 def test_background_hubble_distance(a):
     """Tests that the Hubble distance matches c*z/H0."""
     val = ccl.hubble_distance(COSMO, a)
