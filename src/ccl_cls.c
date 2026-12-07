@@ -33,63 +33,40 @@ typedef struct{
   int *status;
 } integ_cov_par;
 
-static void update_chi_limits(ccl_cl_tracer_collection_t *trc,
-                              double *chimin, double *chimax,
-                              int is_union)
+// Intersection [chimin, chimax] of the chi supports of n tracer collections, where the
+// support of a collection is the hull of its tracers' supports. Returns 0 when the
+// intersection is empty (chimax <= chimin).
+static int get_chi_support(int n, ccl_cl_tracer_collection_t **trcs,
+                           double *chimin, double *chimax)
 {
-  int itr;
-  double chimin_h=1E15;
-  double chimax_h=-1E15;
-  for(itr=0; itr < trc->n_tracers; itr++) {
-    if (trc->ts[itr]->chi_min < chimin_h)
-      chimin_h = trc->ts[itr]->chi_min;
-    if (trc->ts[itr]->chi_max > chimax_h)
-      chimax_h = trc->ts[itr]->chi_max;
+  int i, itr;
+  *chimin = -1E15;
+  *chimax = 1E15;
+  for (i=0; i < n; i++) {
+    double chimin_i = 1E15;
+    double chimax_i = -1E15;
+    for (itr=0; itr < trcs[i]->n_tracers; itr++) {
+      chimin_i = fmin(chimin_i, trcs[i]->ts[itr]->chi_min);
+      chimax_i = fmax(chimax_i, trcs[i]->ts[itr]->chi_max);
+    }
+    *chimin = fmax(*chimin, chimin_i);
+    *chimax = fmin(*chimax, chimax_i);
   }
-
-  if(is_union) {
-    if(chimin_h < *chimin)
-      *chimin = chimin_h;
-    if(chimax_h > *chimax)
-      *chimax = chimax_h;
-  }
-  else {
-    if(chimin_h > *chimin)
-      *chimin = chimin_h;
-    if(chimax_h < *chimax)
-      *chimax = chimax_h;
-  }
+  return *chimax > *chimin;
 }
 
-static void get_k_interval(ccl_cosmology *cosmo,
-                           ccl_cl_tracer_collection_t *trc1,
-                           ccl_cl_tracer_collection_t *trc2,
-                           double l, double *lkmin, double *lkmax) {
-  int itr;
+// ln k limits of the Limber C_ell integral at multipole l: the support intersection
+// mapped to k = (l+1/2)/chi, extended to 2 (l+1/2)/chi_min and clamped to
+// [K_MIN, K_MAX]. Returns 0 when the interval is empty (lkmax <= lkmin), where the
+// integral is zero by the support cut or the k range.
+static int get_k_interval(ccl_cosmology *cosmo,
+                          ccl_cl_tracer_collection_t *trc1,
+                          ccl_cl_tracer_collection_t *trc2,
+                          double l, double *lkmin, double *lkmax) {
+  ccl_cl_tracer_collection_t *trcs[2] = {trc1, trc2};
+  double chi_min, chi_max;
 
-  // Loop through all tracers and find distance bounds
-  double chi_min1 = 1E15;
-  double chi_max1 = -1E15;
-  for (itr=0; itr < trc1->n_tracers; itr++) {
-    if (trc1->ts[itr]->chi_min < chi_min1)
-      chi_min1 = trc1->ts[itr]->chi_min;
-    if (trc1->ts[itr]->chi_max > chi_max1)
-      chi_max1 = trc1->ts[itr]->chi_max;
-  }
-
-  double chi_min2 = 1E15;
-  double chi_max2 = -1E15;
-  for (itr=0; itr < trc2->n_tracers; itr++) {
-    if (trc2->ts[itr]->chi_min < chi_min2)
-      chi_min2 = trc2->ts[itr]->chi_min;
-    if (trc2->ts[itr]->chi_max > chi_max2)
-      chi_max2 = trc2->ts[itr]->chi_max;
-  }
-
-  // Find maximum of minima and minimum of maxima
-  // (i.e. edges where the product of both kernels will have support).
-  double chi_min = fmax(chi_min1, chi_min2);
-  double chi_max = fmin(chi_max1, chi_max2);
+  get_chi_support(2, trcs, &chi_min, &chi_max);
 
   if (chi_min <= 0)
     chi_min = 0.5*(l+0.5)/cosmo->spline_params.K_MAX;
@@ -97,6 +74,7 @@ static void get_k_interval(ccl_cosmology *cosmo,
   // Don't go beyond kmax
   *lkmax = log(fmin(cosmo->spline_params.K_MAX, 2*(l+0.5)/chi_min));
   *lkmin = log(fmax(cosmo->spline_params.K_MIN, (l+0.5)/chi_max));
+  return *lkmax > *lkmin;
 }
 
 static double transfer_limber_single(ccl_cl_tracer_t *tr, double l, double lk,
@@ -339,12 +317,12 @@ void ccl_angular_cls_limber(ccl_cosmology *cosmo,
         clastatus = 0;
         ipar.l = l;
 
-        // Get integration limits
-        get_k_interval(cosmo, trc1, trc2, l, &lkmin, &lkmax);
-
-	// Integrate
-	if((integration_method == ccl_integration_qag_quad) ||
-	   (integration_method == ccl_integration_qagp)) {
+	// Integrate; an empty interval gives zero for every method
+	if (!get_k_interval(cosmo, trc1, trc2, l, &lkmin, &lkmax)) {
+	  result = 0;
+	}
+	else if((integration_method == ccl_integration_qag_quad) ||
+		(integration_method == ccl_integration_qagp)) {
 	  integ_cls_limber_qag_quad(cosmo, &F, lkmin, lkmax, integration_method, w,
 				    &result, &eresult, &local_status);
 	}
@@ -541,10 +519,23 @@ void ccl_angular_cl_covariance(ccl_cosmology *cosmo,
     return;
   }
 
+  // Integration limits: the integrand is the product of the four transfers, so it is
+  // zero outside the intersection of their supports, and every element is zero when
+  // that intersection is empty
+  ccl_cl_tracer_collection_t *trcs[4] = {trc1, trc2, trc3, trc4};
+  double chimin, chimax;
+  if (!get_chi_support(4, trcs, &chimin, &chimax)) {
+    int i;
+    for (i=0; i < nl1_out*nl2_out; i++)
+      cov_out[i] = 0;
+    return;
+  }
+
   #pragma omp parallel shared(cosmo, trc1, trc2, trc3, trc4, tsp, \
                               nl1_out, l1_out, nl2_out, l2_out, cov_out, \
                               integration_method, chi_exponent, \
-                              kernel_extra, prefactor_extra, status) \
+                              kernel_extra, prefactor_extra, status, \
+                              chimin, chimax) \
                        default(none)
   {
     int clastatus, lind1,lind2;
@@ -552,18 +543,9 @@ void ccl_angular_cl_covariance(ccl_cosmology *cosmo,
     gsl_integration_workspace *w = NULL;
     int local_status = *status;
     gsl_function F;
-    double chimin, chimax;
     double l1, l2, result, eresult;
     ccl_a_finder *finda = ccl_a_finder_new_from_f3d(tsp);
-      
-    // Find integration limits
-    chimin = 1E15;
-    chimax = -1E15;
-    update_chi_limits(trc1, &chimin, &chimax, 1);
-    update_chi_limits(trc2, &chimin, &chimax, 0);
-    update_chi_limits(trc3, &chimin, &chimax, 0);
-    update_chi_limits(trc4, &chimin, &chimax, 0);
-      
+
     if (local_status == 0) {
       // Set up integrating function parameters
       ipar.cosmo = cosmo;

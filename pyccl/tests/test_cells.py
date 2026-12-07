@@ -87,6 +87,29 @@ def test_cells_raise_ell_reversed(ells):
         ccl.angular_cl(COSMO, LENS, LENS, ells)
 
 
+@pytest.mark.parametrize("method", ["qag_quad", "spline"])
+@pytest.mark.parametrize("plateau", [0.0, 4e-4])
+@pytest.mark.parametrize("support1,support2,ell", [
+    # Disjoint supports with chi_min > 2 chi_max: reversed k limits
+    ((1000., 1200.), (3000., 3500.), 100.),
+    # Support mapped entirely above K_MAX
+    ((1., 9.), (1., 9.), 10000.)])
+def test_cells_empty_k_interval(method, plateau, support1, support2, ell):
+    # C_ell is zero when the k interval of the Limber integral is empty. A
+    # plateau below the 5e-4 support cut leaves the kernels non-zero outside
+    # their supports.
+    chi = np.linspace(1., 4500., 4500)
+    tracers = []
+    for chimin, chimax in (support1, support2):
+        w = np.where((chi >= chimin) & (chi <= chimax), 1., plateau)
+        t = ccl.Tracer()
+        t.add_tracer(COSMO, kernel=(chi, w))
+        tracers.append(t)
+    cl = ccl.angular_cl(COSMO, tracers[0], tracers[1], [ell],
+                        limber_integration_method=method)
+    assert np.all(cl == 0)
+
+
 def test_cells_raise_integ_method():
     ells = [10, 11]
     with pytest.raises(ValueError):
