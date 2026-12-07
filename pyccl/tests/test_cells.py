@@ -134,11 +134,12 @@ def test_cells_qagp_accuracy():
     ells = np.arange(2, 2001).astype(float)
 
     cosmo = ccl.Cosmology(**pars)
+    epsrel = ccl.gsl_params.INTEGRATION_LIMBER_EPSREL
     try:
         ccl.gsl_params.INTEGRATION_LIMBER_EPSREL = 1e-8
         cosmo_ref = ccl.Cosmology(**pars)
     finally:
-        ccl.gsl_params.reload()
+        ccl.gsl_params.INTEGRATION_LIMBER_EPSREL = epsrel
 
     lens = ccl.WeakLensingTracer(cosmo, dndz=(z, nz))
     cl = ccl.angular_cl(cosmo, lens, lens, ells,
