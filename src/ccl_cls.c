@@ -231,23 +231,26 @@ static int integ_limber_qagp(ccl_cosmology *cosmo, gsl_function *F,
   return gslstatus;
 }
 
-static void integ_cls_limber_qag_quad(ccl_cosmology *cosmo,
-				      gsl_function *F,
-				      double lkmin, double lkmax,
-				      ccl_integration_t integration_method,
-				      gsl_integration_workspace *w,
-				      double *result, double *eresult,
-				      int *status) {
+// Integral of F over [xmin, xmax] with the relative tolerance INTEGRATION_LIMBER_EPSREL:
+// GSL qag on the whole range for ccl_integration_qag_quad, integ_limber_qagp for
+// ccl_integration_qagp (qag can accept a wrong first pass over the whole range). GSL cquad
+// recomputes the integral when either returns GSL_EROUND. Sets *status to the GSL status,
+// or to CCL_ERROR_MEMORY when the cquad workspace cannot be allocated.
+static void integ_limber_qag_quad(ccl_cosmology *cosmo,
+				  gsl_function *F,
+				  double xmin, double xmax,
+				  ccl_integration_t integration_method,
+				  gsl_integration_workspace *w,
+				  double *result, double *eresult,
+				  int *status) {
   int gslstatus;
   size_t nevals;
   gsl_integration_cquad_workspace *w_cquad = NULL;
-  // Integrate with qag on the whole range, or with qagp on equal intervals in ln k
-  // (qag can accept a wrong first pass over the whole range)
   if (integration_method == ccl_integration_qagp) {
-    gslstatus = integ_limber_qagp(cosmo, F, lkmin, lkmax, w, result, eresult);
+    gslstatus = integ_limber_qagp(cosmo, F, xmin, xmax, w, result, eresult);
   }
   else {
-    gslstatus = gsl_integration_qag(F, lkmin, lkmax, 0,
+    gslstatus = gsl_integration_qag(F, xmin, xmax, 0,
 				    cosmo->gsl_params.INTEGRATION_LIMBER_EPSREL,
 				    cosmo->gsl_params.N_ITERATION,
 				    cosmo->gsl_params.INTEGRATION_LIMBER_GAUSS_KRONROD_POINTS,
@@ -258,15 +261,16 @@ static void integ_cls_limber_qag_quad(ccl_cosmology *cosmo,
   // If so, try another integration function, more robust but potentially slower
   if (gslstatus == GSL_EROUND) {
     ccl_raise_gsl_warning(gslstatus,
-			  "ccl_cls.c: integ_cls_limber_qag_quad(): "
-			  "Default GSL integration failure, attempting backup method.");
+			  "ccl_cls.c: integ_limber_qag_quad(): "
+			  "GSL %s integration failure, attempting backup method.",
+			  (integration_method == ccl_integration_qagp) ? "qagp" : "qag");
     w_cquad = gsl_integration_cquad_workspace_alloc(cosmo->gsl_params.N_ITERATION);
     if (w_cquad == NULL)
       *status = CCL_ERROR_MEMORY;
 
     if (*status == 0) {
       nevals = 0;
-      gslstatus = gsl_integration_cquad(F, lkmin, lkmax, 0,
+      gslstatus = gsl_integration_cquad(F, xmin, xmax, 0,
 					cosmo->gsl_params.INTEGRATION_LIMBER_EPSREL,
 					w_cquad, result, eresult, &nevals);
     }
@@ -351,8 +355,8 @@ void ccl_angular_cls_limber(ccl_cosmology *cosmo,
 	}
 	else if((integration_method == ccl_integration_qag_quad) ||
 		(integration_method == ccl_integration_qagp)) {
-	  integ_cls_limber_qag_quad(cosmo, &F, lkmin, lkmax, integration_method, w,
-				    &result, &eresult, &local_status);
+	  integ_limber_qag_quad(cosmo, &F, lkmin, lkmax, integration_method, w,
+				&result, &eresult, &local_status);
 	}
 	else if(integration_method == ccl_integration_spline) {
 	  integ_cls_limber_spline(cosmo, &ipar, lkmin, lkmax,
@@ -474,51 +478,6 @@ static void integ_cov_limber_spline(ccl_cosmology *cosmo,
   free(chi_arr);
 }
 
-static void integ_cov_limber_qag_quad(ccl_cosmology *cosmo,
-				      gsl_function *F,
-				      double chimin, double chimax,
-				      ccl_integration_t integration_method,
-				      gsl_integration_workspace *w,
-				      double *result, double *eresult,
-				      int *status) {
-  int gslstatus;
-  size_t nevals;
-  gsl_integration_cquad_workspace *w_cquad = NULL;
-  // Integrate with qag on the whole range, or with qagp on equal intervals in chi
-  // (qag can accept a wrong first pass over the whole range)
-  if (integration_method == ccl_integration_qagp) {
-    gslstatus = integ_limber_qagp(cosmo, F, chimin, chimax, w, result, eresult);
-  }
-  else {
-    gslstatus = gsl_integration_qag(F, chimin, chimax, 0,
-				    cosmo->gsl_params.INTEGRATION_LIMBER_EPSREL,
-				    cosmo->gsl_params.N_ITERATION,
-				    cosmo->gsl_params.INTEGRATION_LIMBER_GAUSS_KRONROD_POINTS,
-				    w, result, eresult);
-  }
-
-  // Test if a round-off error occured in the evaluation of the integral
-  // If so, try another integration function, more robust but potentially slower
-  if (gslstatus == GSL_EROUND) {
-    ccl_raise_gsl_warning(gslstatus,
-			  "ccl_cls.c: ccl_angular_cov_limber(): "
-			  "Default GSL integration failure, attempting backup method.");
-    w_cquad = gsl_integration_cquad_workspace_alloc(cosmo->gsl_params.N_ITERATION);
-    if (w_cquad == NULL)
-      *status = CCL_ERROR_MEMORY;
-
-    if (*status == 0) {
-      nevals = 0;
-      gslstatus = gsl_integration_cquad(F, chimin, chimax, 0,
-					cosmo->gsl_params.INTEGRATION_LIMBER_EPSREL,
-					w_cquad, result, eresult, &nevals);
-    }
-  }
-  gsl_integration_cquad_workspace_free(w_cquad);
-  if(*status == 0)
-    *status = gslstatus;
-}
-
 void ccl_angular_cl_covariance(ccl_cosmology *cosmo,
                                ccl_cl_tracer_collection_t *trc1,
                                ccl_cl_tracer_collection_t *trc2,
@@ -620,8 +579,8 @@ void ccl_angular_cl_covariance(ccl_cosmology *cosmo,
           // Integrate
           if((integration_method == ccl_integration_qag_quad) ||
              (integration_method == ccl_integration_qagp)) {
-            integ_cov_limber_qag_quad(cosmo, &F, chimin, chimax, integration_method,
-                                      w, &result, &eresult, &local_status);
+            integ_limber_qag_quad(cosmo, &F, chimin, chimax, integration_method,
+                                  w, &result, &eresult, &local_status);
           }
           else if(integration_method == ccl_integration_spline) {
             integ_cov_limber_spline(cosmo, &ipar, chimin, chimax,
