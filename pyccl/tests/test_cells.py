@@ -162,7 +162,7 @@ def limber_cl_simpson(cosmo, tracer1, tracer2, ells, nchi=513, chi_lo=1e-3):
                     * (ells + 0.5)**(2 * der_bessel))
         return out
 
-    pk = np.array([pk2d((ells + 0.5) / chi_j, a_j)
+    pk = np.array([pk2d((ells + 0.5) / chi_j, a_j, cosmo)
                    for chi_j, a_j in zip(chi, a)])
     integrand = pk * delta(tracer1) * delta(tracer2) / chi[:, None]
     return simpson(integrand, x=lnchi, axis=0)
