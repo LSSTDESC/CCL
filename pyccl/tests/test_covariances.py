@@ -33,6 +33,16 @@ def pred_covar(l1, l2, alpha=1., beta=1.,
     return lfac*chifac*prefac
 
 
+def cosmo_qagp_npanels(npanels):
+    # Copy of COSMO that reads INTEGRATION_LIMBER_QAGP_NPANELS = npanels
+    saved = ccl.gsl_params.INTEGRATION_LIMBER_QAGP_NPANELS
+    try:
+        ccl.gsl_params.INTEGRATION_LIMBER_QAGP_NPANELS = npanels
+        return ccl.CosmologyVanillaLCDM(transfer_function='bbks')
+    finally:
+        ccl.gsl_params.INTEGRATION_LIMBER_QAGP_NPANELS = saved
+
+
 def get_tracer():
     chis = np.linspace(CHIMIN, CHIMAX, NCHI)
     ws = np.ones(NCHI)
@@ -58,9 +68,9 @@ def test_cov_NG_sanity(alpha, beta, typ):
     if typ == 'cNG':
         cov_p = pred_covar(ls[None, :], ls[:, None], alpha, beta)
 
-        def cov_f(ll, **kwargs):
+        def cov_f(ll, cosmo=COSMO, **kwargs):
             return ccl.angular_cl_cov_cNG(
-                COSMO, tr, tr, ell=ll, t_of_kk_a=tsp,
+                cosmo, tr, tr, ell=ll, t_of_kk_a=tsp,
                 **kwargs)
     elif typ == 'SSC':
         a_s = np.linspace(0.1, 1., 1024)
@@ -68,9 +78,9 @@ def test_cov_NG_sanity(alpha, beta, typ):
         cov_p = pred_covar(ls[None, :], ls[:, None], alpha, beta,
                            prefac=1., chi_power=4)
 
-        def cov_f(ll, **kwargs):
+        def cov_f(ll, cosmo=COSMO, **kwargs):
             return ccl.angular_cl_cov_SSC(
-                COSMO, tr, tr, ell=ll, t_of_kk_a=tsp,
+                cosmo, tr, tr, ell=ll, t_of_kk_a=tsp,
                 sigma2_B=(a_s, s2b), **kwargs)
 
     cov = cov_f(ls)
@@ -78,6 +88,10 @@ def test_cov_NG_sanity(alpha, beta, typ):
 
     # qagp on equal intervals in chi
     cov = cov_f(ls, integration_method='qagp')
+    assert np.all(np.fabs(cov/cov_p-1).flatten() < 1E-5)
+
+    # qagp on INTEGRATION_LIMBER_QAGP_NPANELS = 16 equal intervals
+    cov = cov_f(ls, cosmo=cosmo_qagp_npanels(16), integration_method='qagp')
     assert np.all(np.fabs(cov/cov_p-1).flatten() < 1E-5)
 
     # Spline integration (fast but inaccurate)
@@ -119,6 +133,12 @@ def test_cov_NG_errors(typ):
     with pytest.raises(ValueError):
         cov_f(COSMO, tr, tr, ell=ls, t_of_kk_a=tsp,
               integration_method='cag_cuad')
+
+    # The valid numbers of qagp intervals are 1 to N_ITERATION - 1
+    for npanels in (0, ccl.gsl_params.N_ITERATION):
+        with pytest.raises(ccl.CCLError):
+            cov_f(cosmo_qagp_npanels(npanels), tr, tr, ell=ls, t_of_kk_a=tsp,
+                  integration_method='qagp')
 
 
 @pytest.mark.parametrize("typ", ['cNG', 'SSC'])

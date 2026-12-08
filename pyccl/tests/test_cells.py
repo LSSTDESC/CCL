@@ -150,6 +150,46 @@ def test_cells_qagp_accuracy():
     assert np.all(np.fabs(cl / cl_ref - 1) < 1e-4)
 
 
+def cosmo_qagp_npanels(npanels):
+    # Cosmology that reads INTEGRATION_LIMBER_QAGP_NPANELS = npanels
+    saved = ccl.gsl_params.INTEGRATION_LIMBER_QAGP_NPANELS
+    try:
+        ccl.gsl_params.INTEGRATION_LIMBER_QAGP_NPANELS = npanels
+        return ccl.Cosmology(Omega_c=0.25, Omega_b=0.05, h=0.7, n_s=0.96,
+                             sigma8=0.8, transfer_function="eisenstein_hu",
+                             matter_power_spectrum="halofit")
+    finally:
+        ccl.gsl_params.INTEGRATION_LIMBER_QAGP_NPANELS = saved
+
+
+def test_cells_qagp_npanels():
+    # qagp starts from INTEGRATION_LIMBER_QAGP_NPANELS equal intervals
+    assert ccl.gsl_params.INTEGRATION_LIMBER_QAGP_NPANELS == 8
+    z = np.linspace(0.0, 3.0, 512)
+    nz = np.exp(-0.5 * ((z - 1.0) / 0.3) ** 2)
+    ells = np.array([10., 100., 1000.])
+
+    cls = []
+    for npanels in (8, 16):
+        cosmo = cosmo_qagp_npanels(npanels)
+        assert (cosmo.cosmo.gsl_params.INTEGRATION_LIMBER_QAGP_NPANELS
+                == npanels)
+        lens = ccl.WeakLensingTracer(cosmo, dndz=(z, nz))
+        cls.append(ccl.angular_cl(cosmo, lens, lens, ells,
+                                  limber_integration_method="qagp"))
+    # The two results are different integrations that agree within epsrel
+    assert np.any(cls[0] != cls[1])
+    assert np.all(np.fabs(cls[1] / cls[0] - 1) < 1e-4)
+
+    # The valid numbers of intervals are 1 to N_ITERATION - 1
+    for npanels in (0, ccl.gsl_params.N_ITERATION):
+        cosmo = cosmo_qagp_npanels(npanels)
+        lens = ccl.WeakLensingTracer(cosmo, dndz=(z, nz))
+        with pytest.raises(ccl.CCLError):
+            ccl.angular_cl(cosmo, lens, lens, ells,
+                           limber_integration_method="qagp")
+
+
 def test_cells_raise_nonlimber_methods():
     ells = [10, 11]
     with pytest.raises(ValueError):

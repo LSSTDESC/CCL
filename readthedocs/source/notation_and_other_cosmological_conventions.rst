@@ -189,6 +189,9 @@ parameters.
     rule used for adaptive integrations on subintervals for Limber integrals.
   - ``INTEGRATION_LIMBER_EPSREL``: the relative error tolerance for numerical
     integration of Limber integrals.
+  - ``INTEGRATION_LIMBER_QAGP_NPANELS``: the number of equal intervals from
+    which the ``'qagp'`` method starts in Limber integrals, from 1 to
+    ``N_ITERATION`` - 1.
   - ``INTEGRATION_DISTANCE_EPSREL``: the relative error tolerance for numerical
     integration of distance integrals.
   - ``INTEGRATION_SIGMAR_EPSREL``: the relative error tolerance for numerical

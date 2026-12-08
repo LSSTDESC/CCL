@@ -202,8 +202,34 @@ static void integ_cls_limber_spline(ccl_cosmology *cosmo,
   free(lk_arr);
 }
 
-// Number of equal intervals given to qagp by the Limber C_ell and covariance integrals
-#define CCL_LIMBER_QAGP_NPANELS 8
+// Returns 1 when qagp can start from INTEGRATION_LIMBER_QAGP_NPANELS intervals: at least
+// one, with their breakpoints (one more than the intervals) fitting a workspace of
+// N_ITERATION intervals.
+static int limber_qagp_npanels_is_valid(ccl_cosmology *cosmo) {
+  int n = cosmo->gsl_params.INTEGRATION_LIMBER_QAGP_NPANELS;
+  return (n >= 1) && ((size_t)n < cosmo->gsl_params.N_ITERATION);
+}
+
+// GSL qagp on [xmin, xmax], starting from INTEGRATION_LIMBER_QAGP_NPANELS equal intervals.
+// Returns the GSL status, GSL_ENOMEM when the breakpoints cannot be allocated.
+static int integ_limber_qagp(ccl_cosmology *cosmo, gsl_function *F,
+			     double xmin, double xmax,
+			     gsl_integration_workspace *w,
+			     double *result, double *eresult) {
+  int i, gslstatus;
+  int n = cosmo->gsl_params.INTEGRATION_LIMBER_QAGP_NPANELS;
+  double *pts = malloc((n + 1) * sizeof(double));
+  if (pts == NULL)
+    return GSL_ENOMEM;
+  for (i = 0; i <= n; i++)
+    pts[i] = xmin + (xmax - xmin) * i / n;
+  gslstatus = gsl_integration_qagp(F, pts, n + 1, 0,
+				   cosmo->gsl_params.INTEGRATION_LIMBER_EPSREL,
+				   cosmo->gsl_params.N_ITERATION,
+				   w, result, eresult);
+  free(pts);
+  return gslstatus;
+}
 
 static void integ_cls_limber_qag_quad(ccl_cosmology *cosmo,
 				      gsl_function *F,
@@ -215,17 +241,10 @@ static void integ_cls_limber_qag_quad(ccl_cosmology *cosmo,
   int gslstatus;
   size_t nevals;
   gsl_integration_cquad_workspace *w_cquad = NULL;
-  // Integrate with qag on the whole range, or with qagp on equal panels in ln k
+  // Integrate with qag on the whole range, or with qagp on equal intervals in ln k
   // (qag can accept a wrong first pass over the whole range)
   if (integration_method == ccl_integration_qagp) {
-    double pts[CCL_LIMBER_QAGP_NPANELS + 1];
-    int i;
-    for (i = 0; i <= CCL_LIMBER_QAGP_NPANELS; i++)
-      pts[i] = lkmin + (lkmax - lkmin) * i / CCL_LIMBER_QAGP_NPANELS;
-    gslstatus = gsl_integration_qagp(F, pts, CCL_LIMBER_QAGP_NPANELS + 1, 0,
-				     cosmo->gsl_params.INTEGRATION_LIMBER_EPSREL,
-				     cosmo->gsl_params.N_ITERATION,
-				     w, result, eresult);
+    gslstatus = integ_limber_qagp(cosmo, F, lkmin, lkmax, w, result, eresult);
   }
   else {
     gslstatus = gsl_integration_qag(F, lkmin, lkmax, 0,
@@ -271,6 +290,15 @@ void ccl_angular_cls_limber(ccl_cosmology *cosmo,
     ccl_cosmology_set_status_message(
       cosmo,
       "ccl_cls.c: ccl_angular_cls_limber(): distance splines have not been precomputed!");
+    return;
+  }
+
+  if ((integration_method == ccl_integration_qagp) && !limber_qagp_npanels_is_valid(cosmo)) {
+    *status = CCL_ERROR_PARAMETERS;
+    ccl_cosmology_set_status_message(
+      cosmo,
+      "ccl_cls.c: ccl_angular_cls_limber(): INTEGRATION_LIMBER_QAGP_NPANELS must be "
+      "at least 1 and smaller than N_ITERATION\n");
     return;
   }
 
@@ -459,14 +487,7 @@ static void integ_cov_limber_qag_quad(ccl_cosmology *cosmo,
   // Integrate with qag on the whole range, or with qagp on equal intervals in chi
   // (qag can accept a wrong first pass over the whole range)
   if (integration_method == ccl_integration_qagp) {
-    double pts[CCL_LIMBER_QAGP_NPANELS + 1];
-    int i;
-    for (i = 0; i <= CCL_LIMBER_QAGP_NPANELS; i++)
-      pts[i] = chimin + (chimax - chimin) * i / CCL_LIMBER_QAGP_NPANELS;
-    gslstatus = gsl_integration_qagp(F, pts, CCL_LIMBER_QAGP_NPANELS + 1, 0,
-				     cosmo->gsl_params.INTEGRATION_LIMBER_EPSREL,
-				     cosmo->gsl_params.N_ITERATION,
-				     w, result, eresult);
+    gslstatus = integ_limber_qagp(cosmo, F, chimin, chimax, w, result, eresult);
   }
   else {
     gslstatus = gsl_integration_qag(F, chimin, chimax, 0,
@@ -516,6 +537,15 @@ void ccl_angular_cl_covariance(ccl_cosmology *cosmo,
     ccl_cosmology_set_status_message(
       cosmo,
       "ccl_cls.c: ccl_angular_cl_limber(): distance splines have not been precomputed!");
+    return;
+  }
+
+  if ((integration_method == ccl_integration_qagp) && !limber_qagp_npanels_is_valid(cosmo)) {
+    *status = CCL_ERROR_PARAMETERS;
+    ccl_cosmology_set_status_message(
+      cosmo,
+      "ccl_cls.c: ccl_angular_cl_covariance(): INTEGRATION_LIMBER_QAGP_NPANELS must be "
+      "at least 1 and smaller than N_ITERATION\n");
     return;
   }
 
