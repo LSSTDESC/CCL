@@ -51,11 +51,10 @@ def angular_cl_cov_cNG(cosmo, tracer1, tracer2, *, ell, t_of_kk_a,
             ``None``, ``ell`` will be used instead.
         fsky (:obj:`float`): sky fraction.
         integration_method (:obj:`str`) : integration method to be used
-            for the Limber integrals. Possibilities: ``'qag_quad'`` (GSL's
-            `qag` method backed up by `quad` when it fails), ``'qagp'``
-            (GSL's `qagp` on 8 equal intervals in :math:`\\chi`, with the
-            same backup) and ``'spline'`` (the integrand is splined and then
-            integrated analytically).
+            for the Limber integrals over :math:`\\chi`. Possibilities:
+            ``'qag_quad'``, ``'qagp'`` and ``'spline'``, with the settings
+            and error modes described for ``limber_integration_method`` in
+            :func:`~pyccl.cells.angular_cl`.
         index_order (:obj:`str`): ordering of the indices in the returned
             covariance matrix. Options are ``'i2i1'`` (default) and ``'i1i2'``.
 
@@ -321,11 +320,10 @@ def angular_cl_cov_SSC(cosmo, tracer1, tracer2, *, ell, t_of_kk_a,
             a sky fraction ``fsky``.
         fsky (:obj:`float`): sky fraction.
         integration_method (:obj:`str`) : integration method to be used
-            for the Limber integrals. Possibilities: ``'qag_quad'`` (GSL's
-            `qag` method backed up by `quad` when it fails), ``'qagp'``
-            (GSL's `qagp` on 8 equal intervals in :math:`\\chi`, with the
-            same backup) and ``'spline'`` (the integrand is splined and then
-            integrated analytically).
+            for the Limber integrals over :math:`\\chi`. Possibilities:
+            ``'qag_quad'``, ``'qagp'`` and ``'spline'``, with the settings
+            and error modes described for ``limber_integration_method`` in
+            :func:`~pyccl.cells.angular_cl`.
         index_order (:obj:`str`): ordering of the indices in the returned
             covariance matrix. Options are ``'i2i1'`` (default) and ``'i1i2'``.
 
