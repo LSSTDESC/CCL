@@ -88,7 +88,20 @@ def test_cells_raise_ell_reversed(ells):
         ccl.angular_cl(COSMO, LENS, LENS, ells)
 
 
-@pytest.mark.parametrize("method", ["qag_quad", "spline"])
+def tophat_tracers(supports, plateau=0.0):
+    # Tracers whose kernels, tabulated every 1 Mpc, are 1 on each support
+    # (chi_min, chi_max) in Mpc and plateau outside it
+    chi = np.linspace(1., 4500., 4500)
+    tracers = []
+    for chimin, chimax in supports:
+        w = np.where((chi >= chimin) & (chi <= chimax), 1., plateau)
+        t = ccl.Tracer()
+        t.add_tracer(COSMO, kernel=(chi, w))
+        tracers.append(t)
+    return tracers
+
+
+@pytest.mark.parametrize("method", ["qag_quad", "qagp", "spline"])
 @pytest.mark.parametrize("plateau", [0.0, 4e-4])
 @pytest.mark.parametrize("support1,support2,ell", [
     # Disjoint supports with chi_min > 2 chi_max: reversed k limits
@@ -99,13 +112,7 @@ def test_cells_empty_k_interval(method, plateau, support1, support2, ell):
     # C_ell is zero when the k interval of the Limber integral is empty. A
     # plateau below the 5e-4 support cut leaves the kernels non-zero outside
     # their supports.
-    chi = np.linspace(1., 4500., 4500)
-    tracers = []
-    for chimin, chimax in (support1, support2):
-        w = np.where((chi >= chimin) & (chi <= chimax), 1., plateau)
-        t = ccl.Tracer()
-        t.add_tracer(COSMO, kernel=(chi, w))
-        tracers.append(t)
+    tracers = tophat_tracers((support1, support2), plateau)
     cl = ccl.angular_cl(COSMO, tracers[0], tracers[1], [ell],
                         limber_integration_method=method)
     assert np.all(cl == 0)
@@ -184,6 +191,21 @@ def test_cells_qagp_accuracy(tracer_type):
 
     cl = ccl.angular_cl(cosmo, tracer, tracer, ells,
                         limber_integration_method="qagp")
+    assert np.all(np.fabs(cl / cl_ref - 1) < 1e-4)
+
+
+@pytest.mark.parametrize("method", ["qag_quad", "qagp"])
+def test_cells_narrow_overlap(method):
+    # Top-hat kernels on [1000, 1200] and [1200, 1500] Mpc. Tabulated every
+    # 1 Mpc, their supports are [999, 1201] and [1199, 1501] Mpc, and the
+    # Limber integrand is non-zero on the 2 Mpc they share. The method
+    # 'spline' returns zero for this case and is not tested.
+    tracers = tophat_tracers(((1000., 1200.), (1200., 1500.)))
+    assert tracers[1].chi_min < tracers[0].chi_max
+    ells = np.array([2., 10., 100., 1000., 3000.])
+    cl = ccl.angular_cl(COSMO, tracers[0], tracers[1], ells,
+                        limber_integration_method=method)
+    cl_ref = limber_cl_simpson(COSMO, tracers[0], tracers[1], ells)
     assert np.all(np.fabs(cl / cl_ref - 1) < 1e-4)
 
 

@@ -141,8 +141,21 @@ def test_cov_NG_errors(typ):
                   integration_method='qagp')
 
 
+def tophat_tracers(supports, plateau=0.0):
+    # Tracers whose kernels, tabulated every 1 Mpc, are 1 on each support
+    # (chi_min, chi_max) in Mpc and plateau outside it
+    chi = np.linspace(10., 1500., 1491)
+    tracers = []
+    for chimin, chimax in supports:
+        w = np.where((chi >= chimin) & (chi <= chimax), 1., plateau)
+        t = ccl.Tracer()
+        t.add_tracer(COSMO, kernel=(chi, w))
+        tracers.append(t)
+    return tracers
+
+
 @pytest.mark.parametrize("typ", ['cNG', 'SSC'])
-@pytest.mark.parametrize("method", ['qag_quad', 'spline'])
+@pytest.mark.parametrize("method", ['qag_quad', 'qagp', 'spline'])
 @pytest.mark.parametrize("plateau", [0.0, 4e-4])
 @pytest.mark.parametrize("supports", [
     # All four supports disjoint
@@ -153,13 +166,7 @@ def test_cov_NG_empty_support(typ, method, plateau, supports):
     # The covariance is zero when the four supports have no common point. A
     # plateau below the 5e-4 support cut leaves the kernels non-zero outside
     # their supports.
-    chi = np.linspace(10., 1500., 1491)
-    tracers = []
-    for chimin, chimax in supports:
-        w = np.where((chi >= chimin) & (chi <= chimax), 1., plateau)
-        t = ccl.Tracer()
-        t.add_tracer(COSMO, kernel=(chi, w))
-        tracers.append(t)
+    tracers = tophat_tracers(supports, plateau)
     kwargs = dict(ell=np.array([2., 20., 200.]), t_of_kk_a=get_tk3d(1, 1),
                   tracer3=tracers[2], tracer4=tracers[3],
                   integration_method=method)
@@ -171,6 +178,39 @@ def test_cov_NG_empty_support(typ, method, plateau, supports):
                                      sigma2_B=(a_s, np.ones_like(a_s)),
                                      **kwargs)
     assert np.all(cov == 0)
+
+
+@pytest.mark.parametrize("typ", ['cNG', 'SSC'])
+@pytest.mark.parametrize("method", ['qag_quad', 'qagp'])
+def test_cov_NG_narrow_overlap(typ, method):
+    # Top-hat kernels on [100, 300] and [300, 600] Mpc. Tabulated every
+    # 1 Mpc, their supports are [99, 301] and [299, 601] Mpc, and the
+    # integrand is non-zero on the 2 Mpc they share. The method 'spline'
+    # raises an error for this case and is not tested.
+    from scipy.integrate import simpson
+
+    alpha, beta = 2., 2.
+    tr1, tr2 = tophat_tracers(((100., 300.), (300., 600.)))
+    ls = np.array([2., 20., 200.])
+    kwargs = dict(ell=ls, t_of_kk_a=get_tk3d(alpha, beta),
+                  tracer3=tr1, tracer4=tr2, integration_method=method)
+    if typ == 'cNG':
+        cov = ccl.angular_cl_cov_cNG(COSMO, tr1, tr2, **kwargs)
+        prefac, chi_power = 1./(4*np.pi), 6
+    else:
+        a_s = np.linspace(0.1, 1., 1024)
+        cov = ccl.angular_cl_cov_SSC(COSMO, tr1, tr2,
+                                     sigma2_B=(a_s, np.ones_like(a_s)),
+                                     **kwargs)
+        prefac, chi_power = 1., 4
+
+    # Prediction of pred_covar with the product of the four kernels in the
+    # integral over chi, by Simpson's rule
+    chi = np.linspace(tr2.chi_min, tr1.chi_max, 2001)
+    w4 = (tr1.get_kernel(chi)[0]*tr2.get_kernel(chi)[0])**2
+    lfac = 1/((ls[None, :]+0.5)**alpha*(ls[:, None]+0.5)**beta)
+    cov_p = lfac*prefac*simpson(w4*chi**(alpha+beta-chi_power), x=chi)
+    assert np.all(np.fabs(cov/cov_p-1) < 1E-5)
 
 
 def test_Sigma2B():
