@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from scipy.integrate import simpson
 import pyccl as ccl
 from pyccl.modified_gravity import MuSigmaMG
 from pyccl import CCLWarning
@@ -124,29 +125,65 @@ def test_cells_raise_integ_method():
         )
 
 
-def test_cells_qagp_accuracy():
-    # Weak lensing case where qag_quad exceeds 1e-4 at isolated ell
-    pars = dict(Omega_c=0.25, Omega_b=0.05, h=0.7, n_s=0.96, sigma8=0.8,
-                transfer_function="eisenstein_hu",
-                matter_power_spectrum="halofit")
+def limber_cl_simpson(cosmo, tracer1, tracer2, ells, nchi=513, chi_lo=1e-3):
+    # Limber C_ell by Simpson's rule on nchi nodes uniform in ln(chi), without
+    # the integrators of ccl_cls.c:
+    #   C_ell = int dln(chi) P(k, a(chi)) Delta_1 Delta_2 / chi,
+    # where k = (ell + 1/2) / chi and Delta is the sum over the components of
+    # a tracer of f_ell W(chi) T(k, a), divided by (ell + 1/2)^2 when the
+    # Bessel derivative is -1. Derivatives other than 0 and -1 are not
+    # supported. The integral starts at chi_lo (in Mpc) when the support of
+    # the tracers starts below it.
+    lnchi = np.linspace(
+        np.log(max(tracer1.chi_min, tracer2.chi_min, chi_lo)),
+        np.log(min(tracer1.chi_max, tracer2.chi_max)), nchi)
+    chi = np.exp(lnchi)
+    a = ccl.scale_factor_of_chi(cosmo, chi)
+    pk2d = cosmo.get_nonlin_power()
+
+    def delta(tracer):
+        # Shape (nchi, n_ell)
+        out = np.zeros((nchi, len(ells)))
+        components = zip(tracer.get_kernel(chi), tracer.get_f_ell(ells),
+                         tracer.get_bessel_derivative())
+        for i, (kernel, f_ell, der_bessel) in enumerate(components):
+            assert der_bessel in (0, -1)
+            transfer = np.array([
+                tracer.get_transfer(np.log((ells + 0.5) / chi_j), a_j)[i]
+                for chi_j, a_j in zip(chi, a)])
+            out += (kernel[:, None] * f_ell * transfer
+                    * (ells + 0.5)**(2 * der_bessel))
+        return out
+
+    pk = np.array([pk2d((ells + 0.5) / chi_j, a_j)
+                   for chi_j, a_j in zip(chi, a)])
+    integrand = pk * delta(tracer1) * delta(tracer2) / chi[:, None]
+    return simpson(integrand, x=lnchi, axis=0)
+
+
+@pytest.mark.parametrize("tracer_type", ["weak_lensing", "number_counts"])
+def test_cells_qagp_accuracy(tracer_type):
+    # Cases where qag_quad deviates from the reference by more than 1e-4 at
+    # isolated multipoles
+    cosmo = ccl.Cosmology(Omega_c=0.25, Omega_b=0.05, h=0.7, n_s=0.96,
+                          sigma8=0.8, transfer_function="eisenstein_hu",
+                          matter_power_spectrum="halofit")
     z = np.linspace(0.0, 3.0, 512)
     nz = np.exp(-0.5 * ((z - 1.0) / 0.3) ** 2)
     ells = np.arange(2, 2001).astype(float)
+    if tracer_type == "weak_lensing":
+        tracer = ccl.WeakLensingTracer(cosmo, dndz=(z, nz))
+    else:
+        tracer = ccl.NumberCountsTracer(cosmo, has_rsd=False, dndz=(z, nz),
+                                        bias=(z, np.ones_like(z)))
 
-    cosmo = ccl.Cosmology(**pars)
-    epsrel = ccl.gsl_params.INTEGRATION_LIMBER_EPSREL
-    try:
-        ccl.gsl_params.INTEGRATION_LIMBER_EPSREL = 1e-8
-        cosmo_ref = ccl.Cosmology(**pars)
-    finally:
-        ccl.gsl_params.INTEGRATION_LIMBER_EPSREL = epsrel
+    # The reference does not change with twice the nodes
+    cl_ref = limber_cl_simpson(cosmo, tracer, tracer, ells)
+    cl_ref2 = limber_cl_simpson(cosmo, tracer, tracer, ells, nchi=1025)
+    assert np.all(np.fabs(cl_ref / cl_ref2 - 1) < 1e-5)
 
-    lens = ccl.WeakLensingTracer(cosmo, dndz=(z, nz))
-    cl = ccl.angular_cl(cosmo, lens, lens, ells,
+    cl = ccl.angular_cl(cosmo, tracer, tracer, ells,
                         limber_integration_method="qagp")
-    lens_ref = ccl.WeakLensingTracer(cosmo_ref, dndz=(z, nz))
-    cl_ref = ccl.angular_cl(cosmo_ref, lens_ref, lens_ref, ells,
-                            limber_integration_method="qag_quad")
     assert np.all(np.fabs(cl / cl_ref - 1) < 1e-4)
 
 
