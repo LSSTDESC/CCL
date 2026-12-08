@@ -120,6 +120,22 @@ def test_cov_NG_sanity(alpha, beta, typ):
 
 
 @pytest.mark.parametrize("typ", ['cNG', 'SSC'])
+def test_cov_NG_default_method(typ):
+    # The default integration method is 'qagp'
+    cov_f = ccl.angular_cl_cov_cNG if typ == 'cNG' else ccl.angular_cl_cov_SSC
+    tr = get_tracer()
+    kwargs = dict(ell=np.array([2., 20., 200.]), t_of_kk_a=get_tk3d(2, 2))
+    if typ == 'SSC':
+        a_s = np.linspace(0.1, 1., 1024)
+        kwargs['sigma2_B'] = (a_s, np.ones_like(a_s))
+    cov = cov_f(COSMO, tr, tr, **kwargs)
+    cov_qagp = cov_f(COSMO, tr, tr, integration_method='qagp', **kwargs)
+    cov_qag = cov_f(COSMO, tr, tr, integration_method='qag_quad', **kwargs)
+    assert np.array_equal(cov, cov_qagp)
+    assert not np.array_equal(cov, cov_qag)
+
+
+@pytest.mark.parametrize("typ", ['cNG', 'SSC'])
 def test_cov_NG_errors(typ):
     if typ == 'cNG':
         cov_f = ccl.angular_cl_cov_cNG

@@ -118,6 +118,18 @@ def test_cells_empty_k_interval(method, plateau, support1, support2, ell):
     assert np.all(cl == 0)
 
 
+def test_cells_default_limber_method():
+    # The default Limber integration method is 'qagp'
+    ells = np.arange(2, 200)
+    cl = ccl.angular_cl(COSMO, LENS, LENS, ells)
+    cl_qagp = ccl.angular_cl(COSMO, LENS, LENS, ells,
+                             limber_integration_method="qagp")
+    cl_qag = ccl.angular_cl(COSMO, LENS, LENS, ells,
+                            limber_integration_method="qag_quad")
+    assert np.array_equal(cl, cl_qagp)
+    assert not np.array_equal(cl, cl_qag)
+
+
 def test_cells_raise_integ_method():
     ells = [10, 11]
     with pytest.raises(ValueError):

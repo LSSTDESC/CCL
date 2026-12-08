@@ -10,7 +10,7 @@ import warnings
 
 def angular_cl_cov_cNG(cosmo, tracer1, tracer2, *, ell, t_of_kk_a,
                        tracer3=None, tracer4=None, ell2=None,
-                       fsky=1., integration_method='qag_quad',
+                       fsky=1., integration_method='qagp',
                        index_order='i2i1'):
     """Calculate the connected non-Gaussian covariance for a pair of
     angular power spectra :math:`C_{\\ell_1}^{ab}` and :math:`C_{\\ell_2}^{cd}`,
@@ -52,8 +52,9 @@ def angular_cl_cov_cNG(cosmo, tracer1, tracer2, *, ell, t_of_kk_a,
         fsky (:obj:`float`): sky fraction.
         integration_method (:obj:`str`) : integration method to be used
             for the Limber integrals over :math:`\\chi`. Possibilities:
-            ``'qag_quad'``, ``'qagp'`` and ``'spline'``, with the settings
-            and error modes described for ``limber_integration_method`` in
+            ``'qag_quad'``, ``'qagp'`` (default) and ``'spline'``, with the
+            settings and error modes described for
+            ``limber_integration_method`` in
             :func:`~pyccl.cells.angular_cl`.
         index_order (:obj:`str`): ordering of the indices in the returned
             covariance matrix. Options are ``'i2i1'`` (default) and ``'i1i2'``.
@@ -273,7 +274,7 @@ def sigma2_B_from_mask(cosmo, a_arr=None, *, mask_wl=None,
 def angular_cl_cov_SSC(cosmo, tracer1, tracer2, *, ell, t_of_kk_a,
                        tracer3=None, tracer4=None, ell2=None,
                        sigma2_B=None, fsky=1.,
-                       integration_method='qag_quad',
+                       integration_method='qagp',
                        index_order='i2i1'):
     """Calculate the super-sample contribution to the connected
     non-Gaussian covariance for a pair of power spectra
@@ -321,8 +322,9 @@ def angular_cl_cov_SSC(cosmo, tracer1, tracer2, *, ell, t_of_kk_a,
         fsky (:obj:`float`): sky fraction.
         integration_method (:obj:`str`) : integration method to be used
             for the Limber integrals over :math:`\\chi`. Possibilities:
-            ``'qag_quad'``, ``'qagp'`` and ``'spline'``, with the settings
-            and error modes described for ``limber_integration_method`` in
+            ``'qag_quad'``, ``'qagp'`` (default) and ``'spline'``, with the
+            settings and error modes described for
+            ``limber_integration_method`` in
             :func:`~pyccl.cells.angular_cl`.
         index_order (:obj:`str`): ordering of the indices in the returned
             covariance matrix. Options are ``'i2i1'`` (default) and ``'i1i2'``.

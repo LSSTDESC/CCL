@@ -16,7 +16,7 @@ def angular_cl(
     p_of_k_a=DEFAULT_POWER_SPECTRUM,
     l_limber=-1,
     limber_max_error=0.01,
-    limber_integration_method="qag_quad",
+    limber_integration_method="qagp",
     non_limber_integration_method="FKEM",
     fkem_chi_min=None,
     fkem_Nchi=None,
@@ -46,11 +46,12 @@ def angular_cl(
             'qag_quad' (GSL's `qag` on the whole range), 'qagp' (GSL's
             `qagp` starting from ``INTEGRATION_LIMBER_QAGP_NPANELS`` equal
             intervals, 8 by default) and 'spline' (the integrand is splined
-            and then integrated numerically). The parameters named here
-            are fields of ``pyccl.gsl_params``. Both 'qag_quad' and 'qagp'
-            use the relative tolerance ``INTEGRATION_LIMBER_EPSREL``. When
-            either returns ``GSL_EROUND``, the integral is recomputed with
-            GSL's `cquad`; any other GSL error raises
+            and then integrated numerically). The default is 'qagp'. The
+            parameters named here are fields of ``pyccl.gsl_params``. Both
+            'qag_quad' and 'qagp' use the relative tolerance
+            ``INTEGRATION_LIMBER_EPSREL``. When either returns
+            ``GSL_EROUND``, the integral is recomputed with GSL's `cquad`;
+            any other GSL error raises
             :class:`~pyccl.errors.CCLError`. The Gauss-Kronrod rule of
             'qag_quad' is ``INTEGRATION_LIMBER_GAUSS_KRONROD_POINTS``.
             GSL's `qagp` has a fixed 21-point rule, so that parameter does
