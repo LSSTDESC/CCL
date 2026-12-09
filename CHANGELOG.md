@@ -1,4 +1,5 @@
 # Unreleased
+- Include the baryonic fc_bar parameter in Duffy08 equality and hashing (#1331).
 
 ## Python library
 - Added `BaryonsSPK`, a new optional `pyspk>=2.0.1`-backed baryonic suppression
