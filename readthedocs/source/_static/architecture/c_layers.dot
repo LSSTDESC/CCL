@@ -1,0 +1,22 @@
+digraph clayers {
+  rankdir=BT; nodesep=0.25; ranksep=0.4;
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#e8eefc", color="#555555"];
+  edge [color="#555555", arrowsize=0.6];
+  subgraph cluster_base { label="Foundations"; fontname="Helvetica"; style="rounded"; color="#999999";
+    core [label="ccl_core\ncosmology struct, parameters,\nconstants, spline/GSL settings"]; err [label="ccl_error"]; utils [label="ccl_utils"];
+    f1d [label="ccl_f1d"]; fftlog [label="ccl_fftlog"]; nu [label="ccl_neutrinos"]; }
+  bg [label="ccl_background\ndistances, growth"]; ms [label="ccl_musigma"];
+  f2d [label="ccl_f2d"]; f3d [label="ccl_f3d"];
+  eh [label="ccl_eh"]; bbks [label="ccl_bbks"]; hf [label="ccl_halofit"];
+  pow [label="ccl_power\nlinear P(k), sigma(R)"]; mf [label="ccl_massfunc\nsigma(M)"]; mc [label="ccl_mass_conversion"];
+  trc [label="ccl_tracers"]; cls [label="ccl_cls\nLimber C_ell, covariances"]; cor [label="ccl_correlation"];
+  core -> nu; core -> utils; core -> f1d;
+  bg -> core; bg -> nu; bg -> ms; ms -> bg; ms -> pow;
+  f2d -> bg [label=" growth extrapolation", fontsize=8]; f3d -> f2d;
+  hf -> bg; hf -> f2d;
+  pow -> eh; pow -> bbks; pow -> hf; pow -> f2d; pow -> bg;
+  mf -> pow; mc -> core;
+  trc -> bg; trc -> f1d; trc -> f2d;
+  cls -> trc; cls -> f2d; cls -> f3d;
+  cor -> f1d; cor -> f2d; cor -> fftlog;
+}

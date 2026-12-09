@@ -43,6 +43,7 @@ The source code is available on github at https://github.com/LSSTDESC/CCL.
 
    source/terms
    source/api
+   source/code_architecture
    source/navigating_the_code
    source/understanding_the_python_c_interface
    source/developer_installation
