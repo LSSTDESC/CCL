@@ -4,3 +4,20 @@ numpy
 scipy
 docutils
 sphinx_rtd_theme
+myst-nb
+# Execution of the CCLX example notebooks (see cclx_notebooks.py)
+ipykernel
+nbclient
+matplotlib
+camb
+classy
+isitgr
+fast-pt
+velocileptors
+dark_emulator
+baccoemu
+sacc
+emcee
+seaborn
+cmasher
+wigner

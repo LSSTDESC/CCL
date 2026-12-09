@@ -9,6 +9,13 @@ build:
   os: ubuntu-22.04
   tools:
     python: "3.11"
+  # Compile pyccl against system GSL/FFTW (otherwise CMake builds them from
+  # source); gfortran is needed to build isitgr. pyccl is compiled so that the
+  # CCLX example notebooks can be executed (readthedocs/cclx_notebooks.py).
+  apt_packages:
+    - libgsl-dev
+    - libfftw3-dev
+    - gfortran
 
 # Build documentation in the docs/ directory with Sphinx
 sphinx:
@@ -22,4 +29,6 @@ sphinx:
 # Optionally declare the Python requirements required to build your docs
 python:
    install:
+   - method: pip
+     path: .
    - requirements: readthedocs/requirements.txt
