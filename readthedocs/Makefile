@@ -2,7 +2,10 @@
 #
 
 # You can set these variables from the command line.
-SPHINXOPTS    =
+# -q: print only warnings and errors (use `make html Q=` for the full log).
+# -j auto: read sources in parallel.
+Q            ?= -q
+SPHINXOPTS   ?= $(Q) -j auto
 SPHINXBUILD   = python3 -msphinx
 SPHINXPROJ    = CCL
 SOURCEDIR     = .
@@ -19,6 +22,11 @@ generate-api: ./apidoc.sh
 .PHONY: html
 html: generate-api
 	@$(SPHINXBUILD) -M html "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXOPTS) $(O)
+
+# Same as html, but any warning fails the build (for CI / before a PR).
+.PHONY: strict
+strict: generate-api
+	@$(SPHINXBUILD) -M html "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXOPTS) -W --keep-going $(O)
 
 clean-api:
 	rm -rf api/*.rst
