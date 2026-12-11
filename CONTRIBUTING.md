@@ -1,11 +1,12 @@
 # CCL Development Environment Setup Guide
 
-Based on the project analysis, here's how to set up your shell session for CCL development:
+This guide explains how to set up a local shell environment for CCL development.
 
 ## Project Overview
-CCL (Core Cosmology Library) is a Python package with C/C++ extensions built using:
+
+CCL (Core Cosmology Library) is a Python package with C extensions built using:
 - **Python 3.11+** with setuptools
-- **CMake** build system for C/C++ components
+- **CMake** build system for C components
 - **SWIG** for Python-C bindings
 - **GSL** (GNU Scientific Library) and **FFTW** dependencies
 - **pytest** for testing
@@ -34,47 +35,48 @@ pip install --no-build-isolation -v -e .
 ### Quick Development Cycle
 
 ```bash
-# Data cycle
+# Development cycle
 conda activate ccl-dev
 # ... edit files ...
-pip install --no-build-isolation -v -e .  # Rebuild if C files changed
-flake8 pyccl/
+pip install --no-build-isolation -v -e .  # Rebuild if C, header, or SWIG files changed
+flake8 --config .flake8
 OMP_NUM_THREADS=2 pytest -vv pyccl
+```
+
+To also run the benchmark suite or C unit tests (matching CI):
+
+```bash
+OMP_NUM_THREADS=2 pytest -vv benchmarks
+
+# C-level tests
+cmake -H. -Bbuild -DPYTHON_VERSION=0.0.0
+make -Cbuild all
+./build/check_ccl
 ```
 
 ## Updating dependencies
 
-
-To upgrade the project dependencies defined in [`environment.yml`](environment.yml):
+To update or repair the project dependencies defined in [`environment.yml`](environment.yml):
 
 ```bash
-# Update the conda environment from the YAML (reinstalls pip entries too)
+# Update/repair the conda environment from the YAML (runs pip install -U for pip entries too)
 conda env update -n ccl-dev -f environment.yml --prune
 
-# Activate the environment
+# Activate the environment and reinstall CCL in editable mode
 conda activate ccl-dev
+pip install --no-build-isolation -v -e .
 ```
 
 - Notes:
-   - `--prune` removes packages that are no longer listed in the YAML.
-   - Re-running `env update` will also (re)install the `pip:`-listed packages from the YAML, but if you need to explicitly upgrade pip-installed packages afterwards, run:
+  - `--prune` removes packages that are not listed in `environment.yml`, including the editable `pyccl` install, so re-run `pip install --no-build-isolation -v -e .` afterward.
+  - `conda env update` automatically invokes `pip install -U` for every entry in the `pip:` block of `environment.yml`.
+  - Reminder: `pip`-installed packages come from PyPI or the specified VCS URLs and are unaffected by Conda channels; the YAML's `channels:` controls only Conda package resolution.
 
-```bash
-# Reinstall/upgrade pip packages listed in the YAML (example)
-pip install --upgrade 'classy<3.4.3' 'isitgr ; sys_platform == "linux"' \
-   'velocileptors @ git+https://github.com/sfschen/velocileptors' \
-   'baccoemu @ git+https://bitbucket.org/rangulo/baccoemu.git@master' \
-   MiraTitanHMFemulator \
-   'dark_emulator @ git+https://github.com/DarkQuestCosmology/dark_emulator_public.git@main' \
-   colossus 'pyspk>=2.0.1'
-```
-
-- If you prefer to recreate the environment from scratch:
+If you prefer to recreate the environment from scratch:
 
 ```bash
 conda env remove -n ccl-dev
 conda env create -n ccl-dev -f environment.yml
 conda activate ccl-dev
+pip install --no-build-isolation -v -e .
 ```
-
-- Reminder: pip-installed packages come from PyPI or the specified VCS URLs and are unaffected by conda channels; the YAML's `channels:` controls only conda package resolution.

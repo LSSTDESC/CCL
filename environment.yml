@@ -6,7 +6,7 @@ dependencies:
   - compilers
   - pip
   - setuptools
-  - setuptools_scm < 10
+  - setuptools_scm
   - cmake
   - pkg-config
   - gsl
@@ -16,6 +16,7 @@ dependencies:
   - numpy
   - scipy
   - camb
+  - isitgr
   - fast-pt
   - pytest
   - pytest-cov
@@ -31,8 +32,6 @@ dependencies:
   - pip:
       # 3.4.3 loosens CLASS's default precision; linear P(k) changes by up to 1e-3 at k > 1/Mpc and benchmarks/test_correlation_MG.py fails
       - classy<3.4.3  # Note the benchmarks were generated with 2.9.4
-      # Omit from direct pip install on macOS (https://github.com/mishakb/ISiTGR/issues/7); rebuilt from source in macOS CI
-      - isitgr ; sys_platform == 'linux'  # Note the benchmarks were generated with 1.0.2
       - velocileptors @ git+https://github.com/sfschen/velocileptors
       - baccoemu @ git+https://bitbucket.org/rangulo/baccoemu.git@master
       - MiraTitanHMFemulator

@@ -35,7 +35,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  CACHE_NUMBER: 1  # increase to reset cache manually
+  CACHE_NUMBER: 2  # increase to reset cache manually
   ENVIRONMENT_FILE: environment.yml
 
 jobs:
@@ -112,28 +112,6 @@ jobs:
                   f"Python mismatch: expected {expected}, got {actual}"
               )
           PY
-
-      - name: Rebuild isitgr from source (macOS)
-        # The isitgr sdist ships a prebuilt Linux ELF (isitgr/isitgrlib.so) and its setup.py ignores
-        # the exit status of make, so on macOS pip installs the ELF and `import isitgr` fails.
-        # In addition, fortran/Makefile adds -static-libgcc & co. when gfortran >= 14 and libgfortran.a
-        # exists, but conda-forge's gfortran 15 has no static libgomp.a, so the link fails.
-        # The rebuilt library records $CONDA_PREFIX/lib twice as LC_RPATH, which dyld rejects.
-        # TODO: remove once https://github.com/mishakb/ISiTGR/issues/7 is fixed upstream.
-        if: runner.os == 'macOS'
-        run: |
-          if ! python -c "import isitgr" >/dev/null 2>&1; then
-            mkdir -p "$RUNNER_TEMP/isitgr_src" && cd "$RUNNER_TEMP/isitgr_src"
-            pip download isitgr --no-deps --no-binary :all: -d .
-            tarball=$(ls isitgr-*.tar.gz)
-            tar xzf "$tarball"
-            srcdir="${tarball%.tar.gz}"
-            rm -f "$srcdir/isitgr/isitgrlib.so"
-            sed -i.bak 's/ -static-libgfortran -static-libquadmath -static-libgcc//' "$srcdir/fortran/Makefile"
-            pip install -v --force-reinstall --no-deps "./$srcdir"
-            site=$(python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])")
-            install_name_tool -delete_rpath "$CONDA_PREFIX/lib" "$site/isitgr/isitgrlib.so" || true
-          fi
 
       - name: Install CCL
         run: pip install --no-build-isolation -v -e .
