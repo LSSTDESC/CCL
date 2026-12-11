@@ -44,6 +44,28 @@ set(TEST_SRC
 set(EXTRA_DIST README.md LICENSE LICENSE_COSMICEMU)
 set(EXTRA_DIST_DIRS)
 
+# If we have an active conda environment, this is because the user intends for us
+# to use that environment to build CCL. So prefer packkages from that environment
+# to system packages.
+if(DEFINED ENV{CONDA_PREFIX})
+    set(CMAKE_PREFIX_PATH "$ENV{CONDA_PREFIX}" ${CMAKE_PREFIX_PATH})
+    if(DEFINED ENV{PKG_CONFIG_PATH} AND NOT "$ENV{PKG_CONFIG_PATH}" STREQUAL "")
+        set(ENV{PKG_CONFIG_PATH} "$ENV{CONDA_PREFIX}/lib/pkgconfig:$ENV{PKG_CONFIG_PATH}")
+    else()
+        set(ENV{PKG_CONFIG_PATH} "$ENV{CONDA_PREFIX}/lib/pkgconfig")
+    endif()
+    if(NOT GSL_ROOT_DIR AND "$ENV{GSL_ROOT_DIR}" STREQUAL "" AND EXISTS "$ENV{CONDA_PREFIX}/include/gsl/gsl_version.h")
+        set(GSL_ROOT_DIR "$ENV{CONDA_PREFIX}")
+    endif()
+    if(NOT FFTW_ROOT AND "$ENV{FFTWDIR}" STREQUAL "" AND EXISTS "$ENV{CONDA_PREFIX}/include/fftw3.h")
+        set(FFTW_ROOT "$ENV{CONDA_PREFIX}")
+    endif()
+    include_directories("$ENV{CONDA_PREFIX}/include")
+    add_link_options("LINKER:-rpath,$ENV{CONDA_PREFIX}/lib")
+    # Use conda libraries if available
+    add_link_options("-L$ENV{CONDA_PREFIX}/lib")
+endif()
+
 # Uses system libraries or downloads and build if necessary
 include(BuildFFTW)
 include(BuildGSL)
@@ -67,13 +89,6 @@ if(OpenMP_C_FOUND)
     if(FORCE_OPENMP)
         set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} ${OpenMP_C_FLAGS}")
     endif()
-endif()
-
-if(DEFINED ENV{CONDA_PREFIX})
-    include_directories("$ENV{CONDA_PREFIX}/include")
-    add_link_options("LINKER:-rpath,$ENV{CONDA_PREFIX}/lib")
-    # Use conda libraries if available
-    add_link_options("-L$ENV{CONDA_PREFIX}/lib")
 endif()
 
 # Define include and library directories for external dependencies
