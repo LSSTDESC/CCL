@@ -40,6 +40,11 @@ const ccl_configuration default_config = {ccl_boltzmann_class, ccl_halofit};
 #define GSL_INTEGRATION_GAUSS_KRONROD_POINTS GSL_INTEG_GAUSS41
 
 /**
+ * Default number of equal initial intervals of QAGP in Limber integrals
+ */
+#define GSL_INTEGRATION_LIMBER_QAGP_NPANELS 8
+
+/**
  * Relative precision in sigma_R calculations
  */
 #define GSL_EPSREL_SIGMAR 1E-5
@@ -70,6 +75,7 @@ ccl_gsl_params ccl_user_gsl_params = {
   GSL_EPSREL,                          // INTEGRATION_EPSREL
   GSL_INTEGRATION_GAUSS_KRONROD_POINTS,// INTEGRATION_LIMBER_GAUSS_KRONROD_POINTS
   GSL_EPSREL,                          // INTEGRATION_LIMBER_EPSREL
+  GSL_INTEGRATION_LIMBER_QAGP_NPANELS, // INTEGRATION_LIMBER_QAGP_NPANELS
   GSL_EPSREL_DIST,                     // INTEGRATION_DISTANCE_EPSREL
   GSL_EPSREL_SIGMAR,                   // INTEGRATION_SIGMAR_EPSREL
   GSL_EPSREL_KNL,                      // INTEGRATION_KNL_EPSREL
@@ -84,6 +90,7 @@ ccl_gsl_params ccl_user_gsl_params = {
 #undef GSL_EPSREL
 #undef GSL_N_ITERATION
 #undef GSL_INTEGRATION_GAUSS_KRONROD_POINTS
+#undef GSL_INTEGRATION_LIMBER_QAGP_NPANELS
 #undef GSL_EPSREL_SIGMAR
 #undef GSL_EPSREL_KNL
 #undef GSL_EPSREL_DIST

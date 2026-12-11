@@ -33,63 +33,40 @@ typedef struct{
   int *status;
 } integ_cov_par;
 
-static void update_chi_limits(ccl_cl_tracer_collection_t *trc,
-                              double *chimin, double *chimax,
-                              int is_union)
+// Intersection [chimin, chimax] of the chi supports of n tracer collections, where the
+// support of a collection is the hull of its tracers' supports. Returns 0 when the
+// intersection is empty (chimax <= chimin).
+static int get_chi_support(int n, ccl_cl_tracer_collection_t **trcs,
+                           double *chimin, double *chimax)
 {
-  int itr;
-  double chimin_h=1E15;
-  double chimax_h=-1E15;
-  for(itr=0; itr < trc->n_tracers; itr++) {
-    if (trc->ts[itr]->chi_min < chimin_h)
-      chimin_h = trc->ts[itr]->chi_min;
-    if (trc->ts[itr]->chi_max > chimax_h)
-      chimax_h = trc->ts[itr]->chi_max;
+  int i, itr;
+  *chimin = -1E15;
+  *chimax = 1E15;
+  for (i=0; i < n; i++) {
+    double chimin_i = 1E15;
+    double chimax_i = -1E15;
+    for (itr=0; itr < trcs[i]->n_tracers; itr++) {
+      chimin_i = fmin(chimin_i, trcs[i]->ts[itr]->chi_min);
+      chimax_i = fmax(chimax_i, trcs[i]->ts[itr]->chi_max);
+    }
+    *chimin = fmax(*chimin, chimin_i);
+    *chimax = fmin(*chimax, chimax_i);
   }
-
-  if(is_union) {
-    if(chimin_h < *chimin)
-      *chimin = chimin_h;
-    if(chimax_h > *chimax)
-      *chimax = chimax_h;
-  }
-  else {
-    if(chimin_h > *chimin)
-      *chimin = chimin_h;
-    if(chimax_h < *chimax)
-      *chimax = chimax_h;
-  }
+  return *chimax > *chimin;
 }
 
-static void get_k_interval(ccl_cosmology *cosmo,
-                           ccl_cl_tracer_collection_t *trc1,
-                           ccl_cl_tracer_collection_t *trc2,
-                           double l, double *lkmin, double *lkmax) {
-  int itr;
+// ln k limits of the Limber C_ell integral at multipole l: the support intersection
+// mapped to k = (l+1/2)/chi, extended to 2 (l+1/2)/chi_min and clamped to
+// [K_MIN, K_MAX]. Returns 0 when the interval is empty (lkmax <= lkmin), where the
+// integral is zero by the support cut or the k range.
+static int get_k_interval(ccl_cosmology *cosmo,
+                          ccl_cl_tracer_collection_t *trc1,
+                          ccl_cl_tracer_collection_t *trc2,
+                          double l, double *lkmin, double *lkmax) {
+  ccl_cl_tracer_collection_t *trcs[2] = {trc1, trc2};
+  double chi_min, chi_max;
 
-  // Loop through all tracers and find distance bounds
-  double chi_min1 = 1E15;
-  double chi_max1 = -1E15;
-  for (itr=0; itr < trc1->n_tracers; itr++) {
-    if (trc1->ts[itr]->chi_min < chi_min1)
-      chi_min1 = trc1->ts[itr]->chi_min;
-    if (trc1->ts[itr]->chi_max > chi_max1)
-      chi_max1 = trc1->ts[itr]->chi_max;
-  }
-
-  double chi_min2 = 1E15;
-  double chi_max2 = -1E15;
-  for (itr=0; itr < trc2->n_tracers; itr++) {
-    if (trc2->ts[itr]->chi_min < chi_min2)
-      chi_min2 = trc2->ts[itr]->chi_min;
-    if (trc2->ts[itr]->chi_max > chi_max2)
-      chi_max2 = trc2->ts[itr]->chi_max;
-  }
-
-  // Find maximum of minima and minimum of maxima
-  // (i.e. edges where the product of both kernels will have support).
-  double chi_min = fmax(chi_min1, chi_min2);
-  double chi_max = fmin(chi_max1, chi_max2);
+  get_chi_support(2, trcs, &chi_min, &chi_max);
 
   if (chi_min <= 0)
     chi_min = 0.5*(l+0.5)/cosmo->spline_params.K_MAX;
@@ -97,6 +74,7 @@ static void get_k_interval(ccl_cosmology *cosmo,
   // Don't go beyond kmax
   *lkmax = log(fmin(cosmo->spline_params.K_MAX, 2*(l+0.5)/chi_min));
   *lkmin = log(fmax(cosmo->spline_params.K_MIN, (l+0.5)/chi_max));
+  return *lkmax > *lkmin;
 }
 
 static double transfer_limber_single(ccl_cl_tracer_t *tr, double l, double lk,
@@ -224,35 +202,75 @@ static void integ_cls_limber_spline(ccl_cosmology *cosmo,
   free(lk_arr);
 }
 
-static void integ_cls_limber_qag_quad(ccl_cosmology *cosmo,
-				      gsl_function *F,
-				      double lkmin, double lkmax,
-				      gsl_integration_workspace *w,
-				      double *result, double *eresult,
-				      int *status) {
+// Returns 1 when qagp can start from INTEGRATION_LIMBER_QAGP_NPANELS intervals: at least
+// one, with their breakpoints (one more than the intervals) fitting a workspace of
+// N_ITERATION intervals.
+static int limber_qagp_npanels_is_valid(ccl_cosmology *cosmo) {
+  int n = cosmo->gsl_params.INTEGRATION_LIMBER_QAGP_NPANELS;
+  return (n >= 1) && ((size_t)n < cosmo->gsl_params.N_ITERATION);
+}
+
+// GSL qagp on [xmin, xmax], starting from INTEGRATION_LIMBER_QAGP_NPANELS equal intervals.
+// Returns the GSL status, GSL_ENOMEM when the breakpoints cannot be allocated.
+static int integ_limber_qagp(ccl_cosmology *cosmo, gsl_function *F,
+			     double xmin, double xmax,
+			     gsl_integration_workspace *w,
+			     double *result, double *eresult) {
+  int i, gslstatus;
+  int n = cosmo->gsl_params.INTEGRATION_LIMBER_QAGP_NPANELS;
+  double *pts = malloc((n + 1) * sizeof(double));
+  if (pts == NULL)
+    return GSL_ENOMEM;
+  for (i = 0; i <= n; i++)
+    pts[i] = xmin + (xmax - xmin) * i / n;
+  gslstatus = gsl_integration_qagp(F, pts, n + 1, 0,
+				   cosmo->gsl_params.INTEGRATION_LIMBER_EPSREL,
+				   cosmo->gsl_params.N_ITERATION,
+				   w, result, eresult);
+  free(pts);
+  return gslstatus;
+}
+
+// Integral of F over [xmin, xmax] with the relative tolerance INTEGRATION_LIMBER_EPSREL:
+// GSL qag on the whole range for ccl_integration_qag_quad, integ_limber_qagp for
+// ccl_integration_qagp (qag can accept a wrong first pass over the whole range). GSL cquad
+// recomputes the integral when either returns GSL_EROUND. Sets *status to the GSL status,
+// or to CCL_ERROR_MEMORY when the cquad workspace cannot be allocated.
+static void integ_limber_qag_quad(ccl_cosmology *cosmo,
+				  gsl_function *F,
+				  double xmin, double xmax,
+				  ccl_integration_t integration_method,
+				  gsl_integration_workspace *w,
+				  double *result, double *eresult,
+				  int *status) {
   int gslstatus;
   size_t nevals;
   gsl_integration_cquad_workspace *w_cquad = NULL;
-  // Integrate
-  gslstatus = gsl_integration_qag(F, lkmin, lkmax, 0,
-				  cosmo->gsl_params.INTEGRATION_LIMBER_EPSREL,
-				  cosmo->gsl_params.N_ITERATION,
-				  cosmo->gsl_params.INTEGRATION_LIMBER_GAUSS_KRONROD_POINTS,
-				  w, result, eresult);
+  if (integration_method == ccl_integration_qagp) {
+    gslstatus = integ_limber_qagp(cosmo, F, xmin, xmax, w, result, eresult);
+  }
+  else {
+    gslstatus = gsl_integration_qag(F, xmin, xmax, 0,
+				    cosmo->gsl_params.INTEGRATION_LIMBER_EPSREL,
+				    cosmo->gsl_params.N_ITERATION,
+				    cosmo->gsl_params.INTEGRATION_LIMBER_GAUSS_KRONROD_POINTS,
+				    w, result, eresult);
+  }
 
   // Test if a round-off error occured in the evaluation of the integral
   // If so, try another integration function, more robust but potentially slower
   if (gslstatus == GSL_EROUND) {
     ccl_raise_gsl_warning(gslstatus,
-			  "ccl_cls.c: integ_cls_limber_qag_quad(): "
-			  "Default GSL integration failure, attempting backup method.");
+			  "ccl_cls.c: integ_limber_qag_quad(): "
+			  "GSL %s integration failure, attempting backup method.",
+			  (integration_method == ccl_integration_qagp) ? "qagp" : "qag");
     w_cquad = gsl_integration_cquad_workspace_alloc(cosmo->gsl_params.N_ITERATION);
     if (w_cquad == NULL)
       *status = CCL_ERROR_MEMORY;
 
     if (*status == 0) {
       nevals = 0;
-      gslstatus = gsl_integration_cquad(F, lkmin, lkmax, 0,
+      gslstatus = gsl_integration_cquad(F, xmin, xmax, 0,
 					cosmo->gsl_params.INTEGRATION_LIMBER_EPSREL,
 					w_cquad, result, eresult, &nevals);
     }
@@ -279,6 +297,15 @@ void ccl_angular_cls_limber(ccl_cosmology *cosmo,
     return;
   }
 
+  if ((integration_method == ccl_integration_qagp) && !limber_qagp_npanels_is_valid(cosmo)) {
+    *status = CCL_ERROR_PARAMETERS;
+    ccl_cosmology_set_status_message(
+      cosmo,
+      "ccl_cls.c: ccl_angular_cls_limber(): INTEGRATION_LIMBER_QAGP_NPANELS must be "
+      "at least 1 and smaller than N_ITERATION\n");
+    return;
+  }
+
   #pragma omp parallel shared(cosmo, trc1, trc2, l_out, cl_out, \
                               nl_out, status, psp, integration_method) \
                        default(none)
@@ -299,7 +326,8 @@ void ccl_angular_cls_limber(ccl_cosmology *cosmo,
       ipar.status = &clastatus;
     }
 
-    if(integration_method == ccl_integration_qag_quad) {
+    if((integration_method == ccl_integration_qag_quad) ||
+       (integration_method == ccl_integration_qagp)) {
       if (local_status == 0) {
 	w = gsl_integration_workspace_alloc(cosmo->gsl_params.N_ITERATION);
 	if (w == NULL) {
@@ -321,13 +349,14 @@ void ccl_angular_cls_limber(ccl_cosmology *cosmo,
         clastatus = 0;
         ipar.l = l;
 
-        // Get integration limits
-        get_k_interval(cosmo, trc1, trc2, l, &lkmin, &lkmax);
-
-	// Integrate
-	if(integration_method == ccl_integration_qag_quad) {
-	  integ_cls_limber_qag_quad(cosmo, &F, lkmin, lkmax, w,
-				    &result, &eresult, &local_status);
+	// Integrate; an empty interval gives zero for every method
+	if (!get_k_interval(cosmo, trc1, trc2, l, &lkmin, &lkmax)) {
+	  result = 0;
+	}
+	else if((integration_method == ccl_integration_qag_quad) ||
+		(integration_method == ccl_integration_qagp)) {
+	  integ_limber_qag_quad(cosmo, &F, lkmin, lkmax, integration_method, w,
+				&result, &eresult, &local_status);
 	}
 	else if(integration_method == ccl_integration_spline) {
 	  integ_cls_limber_spline(cosmo, &ipar, lkmin, lkmax,
@@ -449,44 +478,6 @@ static void integ_cov_limber_spline(ccl_cosmology *cosmo,
   free(chi_arr);
 }
 
-static void integ_cov_limber_qag_quad(ccl_cosmology *cosmo,
-				      gsl_function *F,
-				      double chimin, double chimax,
-				      gsl_integration_workspace *w,
-				      double *result, double *eresult,
-				      int *status) {
-  int gslstatus;
-  size_t nevals;
-  gsl_integration_cquad_workspace *w_cquad = NULL;
-  // Integrate
-  gslstatus = gsl_integration_qag(F, chimin, chimax, 0,
-				  cosmo->gsl_params.INTEGRATION_LIMBER_EPSREL,
-				  cosmo->gsl_params.N_ITERATION,
-				  cosmo->gsl_params.INTEGRATION_LIMBER_GAUSS_KRONROD_POINTS,
-				  w, result, eresult);
-
-  // Test if a round-off error occured in the evaluation of the integral
-  // If so, try another integration function, more robust but potentially slower
-  if (gslstatus == GSL_EROUND) {
-    ccl_raise_gsl_warning(gslstatus,
-			  "ccl_cls.c: ccl_angular_cov_limber(): "
-			  "Default GSL integration failure, attempting backup method.");
-    w_cquad = gsl_integration_cquad_workspace_alloc(cosmo->gsl_params.N_ITERATION);
-    if (w_cquad == NULL)
-      *status = CCL_ERROR_MEMORY;
-
-    if (*status == 0) {
-      nevals = 0;
-      gslstatus = gsl_integration_cquad(F, chimin, chimax, 0,
-					cosmo->gsl_params.INTEGRATION_LIMBER_EPSREL,
-					w_cquad, result, eresult, &nevals);
-    }
-  }
-  gsl_integration_cquad_workspace_free(w_cquad);
-  if(*status == 0)
-    *status = gslstatus;
-}
-
 void ccl_angular_cl_covariance(ccl_cosmology *cosmo,
                                ccl_cl_tracer_collection_t *trc1,
                                ccl_cl_tracer_collection_t *trc2,
@@ -508,10 +499,32 @@ void ccl_angular_cl_covariance(ccl_cosmology *cosmo,
     return;
   }
 
+  if ((integration_method == ccl_integration_qagp) && !limber_qagp_npanels_is_valid(cosmo)) {
+    *status = CCL_ERROR_PARAMETERS;
+    ccl_cosmology_set_status_message(
+      cosmo,
+      "ccl_cls.c: ccl_angular_cl_covariance(): INTEGRATION_LIMBER_QAGP_NPANELS must be "
+      "at least 1 and smaller than N_ITERATION\n");
+    return;
+  }
+
+  // Integration limits: the integrand is the product of the four transfers, so it is
+  // zero outside the intersection of their supports, and every element is zero when
+  // that intersection is empty
+  ccl_cl_tracer_collection_t *trcs[4] = {trc1, trc2, trc3, trc4};
+  double chimin, chimax;
+  if (!get_chi_support(4, trcs, &chimin, &chimax)) {
+    int i;
+    for (i=0; i < nl1_out*nl2_out; i++)
+      cov_out[i] = 0;
+    return;
+  }
+
   #pragma omp parallel shared(cosmo, trc1, trc2, trc3, trc4, tsp, \
                               nl1_out, l1_out, nl2_out, l2_out, cov_out, \
                               integration_method, chi_exponent, \
-                              kernel_extra, prefactor_extra, status) \
+                              kernel_extra, prefactor_extra, status, \
+                              chimin, chimax) \
                        default(none)
   {
     int clastatus, lind1,lind2;
@@ -519,18 +532,9 @@ void ccl_angular_cl_covariance(ccl_cosmology *cosmo,
     gsl_integration_workspace *w = NULL;
     int local_status = *status;
     gsl_function F;
-    double chimin, chimax;
     double l1, l2, result, eresult;
     ccl_a_finder *finda = ccl_a_finder_new_from_f3d(tsp);
-      
-    // Find integration limits
-    chimin = 1E15;
-    chimax = -1E15;
-    update_chi_limits(trc1, &chimin, &chimax, 1);
-    update_chi_limits(trc2, &chimin, &chimax, 0);
-    update_chi_limits(trc3, &chimin, &chimax, 0);
-    update_chi_limits(trc4, &chimin, &chimax, 0);
-      
+
     if (local_status == 0) {
       // Set up integrating function parameters
       ipar.cosmo = cosmo;
@@ -545,7 +549,8 @@ void ccl_angular_cl_covariance(ccl_cosmology *cosmo,
       ipar.chipow = chi_exponent;
     }
 
-    if(integration_method == ccl_integration_qag_quad) {
+    if((integration_method == ccl_integration_qag_quad) ||
+       (integration_method == ccl_integration_qagp)) {
       if (local_status == 0) {
 	w = gsl_integration_workspace_alloc(cosmo->gsl_params.N_ITERATION);
 	if (w == NULL) {
@@ -572,9 +577,10 @@ void ccl_angular_cl_covariance(ccl_cosmology *cosmo,
           ipar.l2 = l2;
 
           // Integrate
-          if(integration_method == ccl_integration_qag_quad) {
-            integ_cov_limber_qag_quad(cosmo, &F, chimin, chimax, w,
-                                      &result, &eresult, &local_status);
+          if((integration_method == ccl_integration_qag_quad) ||
+             (integration_method == ccl_integration_qagp)) {
+            integ_limber_qag_quad(cosmo, &F, chimin, chimax, integration_method,
+                                  w, &result, &eresult, &local_status);
           }
           else if(integration_method == ccl_integration_spline) {
             integ_cov_limber_spline(cosmo, &ipar, chimin, chimax,

@@ -3,6 +3,18 @@
 ## Python library
 - Added `BaryonsSPK`, a new optional `pyspk>=2.0.1`-backed baryonic suppression
   wrapper with configurable SP(k) relation modes and out-of-bounds policies.
+- Added the `'qagp'` Limber integration method to `angular_cl`,
+  `angular_cl_cov_cNG` and `angular_cl_cov_SSC`, and its number of initial
+  intervals `gsl_params.INTEGRATION_LIMBER_QAGP_NPANELS` (#1334).
+- Changed the default Limber integration method from `'qag_quad'` to `'qagp'`
+  in `angular_cl` (`limber_integration_method`) and in `angular_cl_cov_cNG`
+  and `angular_cl_cov_SSC` (`integration_method`). With `'qag_quad'` the
+  result can be wrong at isolated multipoles without an error (#1313); at the
+  other multipoles the change is smaller than
+  `gsl_params.INTEGRATION_LIMBER_EPSREL`. For the covariances `'qagp'` has
+  fewer such elements but does not remove them. Pass `'qag_quad'` for the
+  previous values. The non-Limber method FKEM still uses `'qag_quad'` for its
+  Limber integrals (#1334).
 
 # v3.1.2 Changes
 - Fixed dynamic versioning
