@@ -1,4 +1,6 @@
 # Unreleased
+- Preserve built-in baryonic, modified-gravity, and power-spectrum emulator
+  configuration when writing and reading cosmology YAML files (#1325).
 
 ## Python library
 - Added `BaryonsSPK`, a new optional `pyspk>=2.0.1`-backed baryonic suppression
