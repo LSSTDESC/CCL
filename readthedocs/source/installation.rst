@@ -8,11 +8,12 @@ you want to use CCL with Boltzmann codes like ``CLASS`` or ``CAMB``, carry out
 perturbation theory calculations with ``FAST-PT`` or ``velocileptors``, or make
 use some of the emulators implemented, you will need to make sure these packages
 are installed as well. A list of all current alternative dependencies can be
-found `here <https://github.com/LSSTDESC/CCL/blob/master/.github/environment.yml>`__.
+found `here <https://github.com/LSSTDESC/CCL/blob/master/environment.yml>`__.
 See the instructions for :ref:`boltzmann-codes`, :ref:`getting-pt`, and
 :ref:`getting-emus` below.
 
-CCL works on Linux or Mac OS. Windows installation is not supported.
+CCL works on Linux or Mac OS and requires ``Python`` 3.11 or newer.
+Windows installation is not supported.
 
 Once installed, you can take CCL for a spin by following the :ref:`quickstart`
 instructions.
