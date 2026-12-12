@@ -1,6 +1,9 @@
 # Unreleased
 
 ## Python library
+- Added `BaryonsFedeli14`, a baryonic halo model based on Fedeli (2014),
+  including dark matter, gas and stellar components, diffuse gas,
+  and configurable numerical precision settings.
 - Added `BaryonsSPK`, a new optional `pyspk>=2.0.1`-backed baryonic suppression
   wrapper with configurable SP(k) relation modes and out-of-bounds policies.
 - Added the `'qagp'` Limber integration method to `angular_cl`,
