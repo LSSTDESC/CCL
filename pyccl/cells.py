@@ -16,7 +16,7 @@ def angular_cl(
     p_of_k_a=DEFAULT_POWER_SPECTRUM,
     l_limber=-1,
     limber_max_error=0.01,
-    limber_integration_method="qag_quad",
+    limber_integration_method="qagp",
     non_limber_integration_method="FKEM",
     fkem_chi_min=None,
     fkem_Nchi=None,
@@ -42,9 +42,25 @@ def angular_cl(
             transition point given the value of limber_max_error.
         limber_max_error (float) : Maximum fractional error for Limber integration.
         limber_integration_method (string) : integration method to be used
-            for the Limber integrals. Possibilities: 'qag_quad' (GSL's `qag`
-            method backed up by `quad` when it fails) and 'spline' (the
-            integrand is splined and then integrated numerically).
+            for the Limber integrals over :math:`\\ln k`. Possibilities:
+            'qag_quad' (GSL's `qag` on the whole range), 'qagp' (GSL's
+            `qagp` starting from ``INTEGRATION_LIMBER_QAGP_NPANELS`` equal
+            intervals, 8 by default) and 'spline' (the integrand is splined
+            and then integrated numerically). The default is 'qagp'. The
+            parameters named here are fields of ``pyccl.gsl_params``. Both
+            'qag_quad' and 'qagp' use the relative tolerance
+            ``INTEGRATION_LIMBER_EPSREL``. When either returns
+            ``GSL_EROUND``, the integral is recomputed with GSL's `cquad`;
+            any other GSL error raises
+            :class:`~pyccl.errors.CCLError`. The Gauss-Kronrod rule of
+            'qag_quad' is ``INTEGRATION_LIMBER_GAUSS_KRONROD_POINTS``.
+            GSL's `qagp` has a fixed 21-point rule, so that parameter does
+            not apply to 'qagp'. The method 'qag_quad' can return a wrong
+            result without an error when the error estimate of its first
+            pass over the whole range is below the tolerance. The initial
+            intervals of 'qagp' make this less likely but do not exclude
+            it. A larger number of intervals narrows the intervals of the
+            first acceptance test and increases the run time.
         non_limber_integration_method (string) : integration method to be used
             for the non-Limber integrals. Currently the only method implemented
             is ``'FKEM'`` (see the `N5K paper <https://arxiv.org/abs/2212.04291>`_
