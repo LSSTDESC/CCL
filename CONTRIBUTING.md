@@ -54,6 +54,16 @@ make -Cbuild all
 ./build/check_ccl
 ```
 
+### Makefile shortcuts
+
+Run `make` (or `make help`) to list the targets. They wrap the commands above and should be run inside the activated conda environment:
+
+- `make install`, `make lint`, `make test`, `make benchmarks`: install, flake8, `pytest pyccl`, `pytest benchmarks`.
+- `make test-c`: CMake build and `check_ccl` in `build/` (override with `BUILD_DIR=...`). Note that `pip install` also builds in `build/` and `setup.py` deletes an existing CMake build there, so re-run `make test-c` after reinstalling.
+- `make check`: everything CI runs.
+- `make test-build`: build the sdist/wheel and test installing it in a throwaway venv.
+- `make clean` removes packaging artifacts only; `make distclean` also removes `build/` and the generated `pyccl/_ccllib.so` and `pyccl/ccllib.py` (re-run `make install` afterwards).
+
 ## Updating dependencies
 
 To update or repair the project dependencies defined in [`environment.yml`](environment.yml):
