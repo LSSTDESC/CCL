@@ -1,0 +1,360 @@
+"""Halo density profiles following Fedeli (2014)."""
+
+from typing import Callable
+
+import numpy as np
+from numpy.typing import ArrayLike, NDArray
+from scipy.special import gamma, gammainc, hyp2f1, roots_legendre
+
+from ...cosmology import Cosmology
+from ...halos.massdef import MassDef
+from ...halos.profiles import HaloProfile
+from .mass_fractions import MassFraction
+
+
+def _fourier_integral(
+    q: ArrayLike,
+    shape: Callable[[NDArray[np.float64]], NDArray[np.float64]],
+    norm: float | np.float64,
+) -> NDArray[np.float64]:
+    r"""Evaluate a normalized spherical Fourier integral.
+
+    .. math::
+        y(q) =
+        \frac{\int_0^1 \mathrm{d}x\,s(x)j_0(qx)}
+        {\int_0^1 \mathrm{d}x\,s(x)}.
+
+    Args:
+        q: Dimensionless wavenumbers.
+        shape: Radially weighted dimensionless density profile,
+            including the radial volume factor.
+        norm: Normalization integral.
+
+    Returns:
+        Dimensionless Fourier profile with the shape of ``q``.
+
+    Raises:
+        RuntimeError: If normalization or convergence fails.
+    """
+    if not np.isfinite(norm) or norm <= 0:
+        raise RuntimeError("Invalid Fedeli profile normalization.")
+
+    q = np.asarray(q, dtype=float)
+    qflat = q.ravel()
+
+    result = np.empty_like(qflat)
+    previous = np.full_like(qflat, np.nan)
+    pending = np.arange(qflat.size)
+
+    for n in (64, 128, 256, 512, 1024, 2048, 4096):
+        x, w = roots_legendre(n)
+        x = (x + 1) / 2
+        weights = w * shape(x) / (2 * norm)
+
+        if not np.isclose(
+            np.sum(weights), 1.0, rtol=1e-8, atol=0,
+        ):
+            continue
+
+        for i in range(0, pending.size, 256):
+            idx = pending[i:i + 256]
+            result[idx] = np.sinc(
+                qflat[idx, None] * x[None, :] / np.pi
+            ) @ weights
+
+        resolved = np.abs(qflat[pending]) <= 2 * n
+        converged = np.isclose(
+            result[pending], previous[pending],
+            rtol=1e-7, atol=1e-9,
+        )
+
+        pending = pending[~(resolved & converged)]
+
+        if pending.size == 0:
+            return result.reshape(q.shape)
+
+        previous[pending] = result[pending]
+
+    raise RuntimeError("Fedeli Fourier integral did not converge.")
+
+
+class GasHaloProfile(HaloProfile):
+    r"""Gas density profile following `Fedeli (2014)
+    <https://arxiv.org/abs/1401.2997>`_ (Eq. 4.8).
+
+    .. math::
+        \rho_{\rm g}(r) =
+        \frac{\rho_0}{[1+(r/R_c)^2]^{3\beta/2}},
+
+    where :math:`R_c=r_c R_\Delta` is the comoving core radius.
+    The profile is truncated at the comoving halo radius
+    :math:`R_\Delta` and normalized to the bound gas mass
+    :math:`M f_{\rm g}(M)`.
+
+    The real space profile has units of
+    :math:`M_\odot\,\mathrm{Mpc}^{-3}` and the Fourier profile
+    has units of :math:`M_\odot`.
+
+    Args:
+        mass_def: Halo mass definition.
+        f_gas: Bound gas mass fraction as a function of equivalent
+            dark matter only halo mass in :math:`M_\odot`.
+            Must support array inputs and outputs.
+        beta: Gas profile slope parameter.
+        r_c: Core radius in units of the halo radius.
+
+    Raises:
+        TypeError: If the mass fraction is not callable.
+        ValueError: If profile parameters are not positive and finite.
+    """
+
+    __repr_attrs__ = __eq_attrs__ = (
+        "mass_def", "f_gas", "beta", "r_c", "precision_fftlog",
+    )
+
+    def __init__(
+        self,
+        *,
+        mass_def: MassDef | str,
+        f_gas: MassFraction,
+        beta: float = 2/3,
+        r_c: float = 0.05,
+    ) -> None:
+        """Initialize the gas density profile."""
+        if not callable(f_gas):
+            raise TypeError("f_gas must be callable.")
+        if not np.isfinite(beta) or beta <= 0:
+            raise ValueError("beta must be positive and finite.")
+        if not np.isfinite(r_c) or r_c <= 0:
+            raise ValueError("r_c must be positive and finite.")
+
+        self.f_gas = f_gas
+        self.beta = beta
+        self.r_c = r_c
+
+        super().__init__(mass_def=mass_def)
+
+    def _normalization(self) -> np.float64:
+        """Return the dimensionless gas normalization integral."""
+        return hyp2f1(
+            1.5, 1.5 * self.beta, 2.5, -1 / self.r_c**2
+        ) / 3
+
+    def _real(
+        self,
+        cosmo: Cosmology,
+        r: ArrayLike,
+        M: ArrayLike,
+        a: float,
+    ) -> NDArray[np.float64]:
+        """Evaluate the comoving gas density profile."""
+        r_use = np.atleast_1d(r)
+        M_use = np.atleast_1d(M)
+
+        R = self.mass_def.get_radius(cosmo, M_use, a) / a
+        x = r_use[None, :] / R[:, None]
+
+        integral = self._normalization()
+
+        norm = M_use * self.f_gas(M_use) / (
+            4 * np.pi * R**3 * integral
+        )
+
+        prof = norm[:, None] * (
+            1 + (x / self.r_c)**2
+        )**(-1.5 * self.beta)
+
+        prof[x > 1] = 0
+
+        if np.ndim(r) == 0:
+            prof = np.squeeze(prof, axis=-1)
+        if np.ndim(M) == 0:
+            prof = np.squeeze(prof, axis=0)
+
+        return prof
+
+    def _fourier(
+        self,
+        cosmo: Cosmology,
+        k: ArrayLike,
+        M: ArrayLike,
+        a: float,
+    ) -> NDArray[np.float64]:
+        """Evaluate the Fourier transform of the bound gas profile."""
+        k_use = np.atleast_1d(k)
+        M_use = np.atleast_1d(M)
+
+        R = self.mass_def.get_radius(cosmo, M_use, a) / a
+        q = R[:, None] * k_use[None, :]
+
+        def shape(x: NDArray[np.float64]) -> NDArray[np.float64]:
+            """Return the radially weighted gas density shape."""
+            return x**2 * (1 + (x / self.r_c)**2)**(-1.5 * self.beta)
+
+        norm = self._normalization()
+
+        prof = _fourier_integral(q, shape, norm)
+        prof *= (M_use * self.f_gas(M_use))[:, None]
+
+        if np.ndim(k) == 0:
+            prof = np.squeeze(prof, axis=-1)
+        if np.ndim(M) == 0:
+            prof = np.squeeze(prof, axis=0)
+
+        return prof
+
+
+class StellarHaloProfile(HaloProfile):
+    r"""Stellar density profile following `Fedeli (2014)
+    <https://arxiv.org/abs/1401.2997>`_ (Eq. 4.11).
+
+    .. math::
+        \rho_\star(r) =
+        \frac{\rho_t}{r/R_t}
+        \exp\left[-(r/R_t)^\alpha\right],
+
+    where :math:`R_t=r_t R_\Delta` is the comoving stellar scale
+    radius. The profile is truncated at the comoving halo radius
+    :math:`R_\Delta` and normalized to the stellar mass
+    :math:`M f_\star(M)`.
+
+    The real space profile has units of
+    :math:`M_\odot\,\mathrm{Mpc}^{-3}` and the Fourier profile
+    has units of :math:`M_\odot`.
+
+    Args:
+        mass_def: Halo mass definition.
+        f_star: Stellar mass fraction as a function of equivalent
+            dark matter only halo mass in :math:`M_\odot`.
+            Must support array inputs and outputs.
+        r_t: Stellar scale radius in units of the halo radius.
+        alpha: Exponential shape parameter.
+
+    Raises:
+        TypeError: If the mass fraction is not callable.
+        ValueError: If profile parameters are not positive and finite.
+    """
+
+    __repr_attrs__ = __eq_attrs__ = (
+        "mass_def", "f_star", "r_t", "alpha", "precision_fftlog",
+    )
+
+    def __init__(
+        self,
+        *,
+        mass_def: MassDef | str,
+        f_star: MassFraction,
+        r_t: float = 0.03,
+        alpha: float = 1.0,
+    ) -> None:
+        """Initialize the stellar density profile."""
+        if not callable(f_star):
+            raise TypeError("f_star must be callable.")
+        if not np.isfinite(r_t) or r_t <= 0:
+            raise ValueError("r_t must be positive and finite.")
+        if not np.isfinite(alpha) or alpha <= 0:
+            raise ValueError("alpha must be positive and finite.")
+
+        self.f_star = f_star
+        self.r_t = r_t
+        self.alpha = alpha
+
+        super().__init__(mass_def=mass_def)
+
+    def _normalization(self) -> np.float64:
+        """Return the dimensionless stellar normalization integral."""
+        return (
+            self.r_t**2
+            * gamma(2 / self.alpha)
+            * gammainc(2 / self.alpha, self.r_t**(-self.alpha))
+            / self.alpha
+        )
+
+    def _real(
+        self,
+        cosmo: Cosmology,
+        r: ArrayLike,
+        M: ArrayLike,
+        a: float,
+    ) -> NDArray[np.float64]:
+        """Evaluate the comoving stellar density profile."""
+        r_use = np.atleast_1d(r)
+        M_use = np.atleast_1d(M)
+
+        R = self.mass_def.get_radius(cosmo, M_use, a) / a
+        x = r_use[None, :] / R[:, None]
+
+        norm = M_use * self.f_star(M_use) / (
+            4 * np.pi * R**3 * self._normalization()
+        )
+
+        numerator = norm[:, None] * np.exp(
+            -(x / self.r_t)**self.alpha
+        )
+
+        prof = np.divide(
+            numerator, x,
+            out=np.zeros_like(numerator),
+            where=x != 0,
+        )
+
+        prof[(x == 0) & (norm[:, None] > 0)] = np.inf
+        prof[x > 1] = 0
+
+        if np.ndim(r) == 0:
+            prof = np.squeeze(prof, axis=-1)
+        if np.ndim(M) == 0:
+            prof = np.squeeze(prof, axis=0)
+
+        return prof
+
+    def _fourier(
+        self,
+        cosmo: Cosmology,
+        k: ArrayLike,
+        M: ArrayLike,
+        a: float,
+    ) -> NDArray[np.float64]:
+        """Evaluate the Fourier transform of the stellar profile."""
+        k_use = np.atleast_1d(k)
+        M_use = np.atleast_1d(M)
+
+        R = self.mass_def.get_radius(cosmo, M_use, a) / a
+        q = R[:, None] * k_use[None, :]
+
+        # Exact Fourier transform of the truncated exponential profile.
+        if self.alpha == 1:
+            lam = 1 / self.r_t
+            norm = gammainc(2, lam)
+            q2 = q**2
+
+            # Avoid cancellation in 1 - sinc(q) at small q.
+            sinc_diff = np.where(
+                np.abs(q) < 1e-2,
+                q2 * (1/6 - q2/120 + q2**2/5040),
+                1 - np.sinc(q / np.pi),
+            )
+
+            numerator = norm + np.exp(-lam) * (
+                2 * np.sin(q / 2)**2 + lam * sinc_diff
+            )
+
+            prof = numerator / (
+                (1 + (q * self.r_t)**2) * norm
+            )
+        else:
+            def shape(x: NDArray[np.float64]) -> NDArray[np.float64]:
+                """Return the radially weighted stellar density shape."""
+                return x * np.exp(-(x / self.r_t)**self.alpha)
+
+            prof = _fourier_integral(
+                q, shape, self._normalization(),
+            )
+        prof *= (M_use * self.f_star(M_use))[:, None]
+
+        if np.ndim(k) == 0:
+            prof = np.squeeze(prof, axis=-1)
+        if np.ndim(M) == 0:
+            prof = np.squeeze(prof, axis=0)
+
+        return prof
