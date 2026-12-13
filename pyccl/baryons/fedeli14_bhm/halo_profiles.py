@@ -206,8 +206,9 @@ class GasHaloProfile(HaloProfile):
 
 
 class StellarHaloProfile(HaloProfile):
-    r"""Stellar density profile following `Fedeli (2014)
-    <https://arxiv.org/abs/1401.2997>`_ (Eq. 4.11).
+    """Stellar density profile.
+    
+    Implements eq. (4.11) from Fedeli (2014).
 
     .. math::
         \rho_\star(r) =
