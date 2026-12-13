@@ -82,7 +82,7 @@ status: ## Show active pyccl symlink target and existing build directories
 	done
 
 lint: ## Run flake8 with the project configuration
-	$(PYTHON) -m flake8 --config .flake8 --extend-exclude .conda-env,.test-venv,dist
+	$(PYTHON) -m flake8 --config .flake8
 
 test-c: ## Build and run CTest in the active build directory (override with BUILD_DIR=...)
 	@dir="$(BUILD_DIR)"; \
