@@ -203,8 +203,9 @@ def test_invalid_stellar_density(cosmo, hmc, rho_star):
     {"sigma_gas": np.nan},
 ])
 def test_invalid_mass_parameters(cosmo, hmc, kwargs):
-    """Tests that invalid mass fraction parameters are rejected."""
-    with pytest.raises(ValueError):
+    """Tests that invalid mass fraction parameters are identified."""
+    name = next(iter(kwargs))
+    with pytest.raises(ValueError, match=rf"{name} must be"):
         mass_fractions(cosmo, 1.0, hmc, **kwargs)
 
 

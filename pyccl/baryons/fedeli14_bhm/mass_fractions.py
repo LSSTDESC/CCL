@@ -84,15 +84,26 @@ def mass_fractions(
     m0_star = 5e12 / h if m0_star is None else m0_star
     m0_gas = 1e12 / h if m0_gas is None else m0_gas
 
-    params = [m0_star, m0_gas, sigma_star, sigma_gas]
-    if not np.all(np.isfinite(params)) or np.any(np.array(params) <= 0):
-        raise ValueError("Mass scales and widths must be positive and finite.")
+    params = {
+        "m0_star": m0_star,
+        "m0_gas": m0_gas,
+        "sigma_star": sigma_star,
+        "sigma_gas": sigma_gas,
+    }
+    for name, value in params.items():
+        if not np.isfinite(value) or value <= 0:
+            raise ValueError(
+                f"{name} must be positive and finite. Got {value}."
+            )
     if not np.isfinite(rho_star) or rho_star < 0:
         raise ValueError("rho_star must be non-negative and finite.")
 
     rho_b = const.RHO_CRITICAL * cosmo["Omega_b"] * h**2
     if rho_star > rho_b:
-        raise ValueError("Stellar density cannot exceed baryon density.")
+        raise ValueError(
+            "Stellar density cannot exceed baryon density. "
+            f"rho_star = {rho_star}, rho_b = {rho_b}."
+        )
 
     def validate_mass(M: ArrayLike) -> NDArray[np.float64]:
         """Validate positive and finite halo masses."""
