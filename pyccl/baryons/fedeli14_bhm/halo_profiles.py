@@ -8,10 +8,10 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 from scipy.special import gamma, gammainc, hyp2f1, roots_legendre
 
-from ...cosmology import Cosmology
-from ...halos.massdef import MassDef
-from ...halos.profiles import HaloProfile
-from .mass_fractions import MassFraction
+from pyccl.cosmology import Cosmology
+from pyccl.halos.massdef import MassDef
+from pyccl.halos.profiles import HaloProfile
+from pyccl.baryons.fedeli14_bhm.mass_fractions import MassFraction
 
 
 def _fourier_integral(
