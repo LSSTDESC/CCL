@@ -18,4 +18,4 @@ exclude .*
 exclude CMakePresets.json
 exclude pyccl/_ccllib.so
 exclude pyccl/ccllib.py
-global-exclude *.dSYM *.dSYM/*
+global-exclude *.dSYM *.dSYM/**
