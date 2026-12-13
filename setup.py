@@ -107,6 +107,22 @@ class Build(_build):
             ("build_temp", "build_temp"),
         )
 
+    def find_package_modules(self, package, package_dir):
+        modules = super().find_package_modules(package, package_dir)
+        if not getattr(self, "editable_mode", False) and package == "pyccl":
+            modules = [
+                (pkg, mod, path)
+                for pkg, mod, path in modules
+                if mod != "ccllib"
+            ]
+        return modules
+
+    def find_data_files(self, package, src_dir):
+        files = super().find_data_files(package, src_dir)
+        if not getattr(self, "editable_mode", False) and package == "pyccl":
+            files = [f for f in files if f != "_ccllib.so"]
+        return files
+
     def run(self):
         if getattr(self, "editable_mode", False):
             build_dir = os.path.join("build", "release")
@@ -126,10 +142,9 @@ class Build(_build):
                 build_testing=False,
                 target="ccllib",
             )
-            _copy_package_outputs(
-                self.build_temp,
-                os.path.join(self.build_lib, "pyccl"),
-            )
+            dest_dir = os.path.join(self.build_lib, "pyccl")
+            _copy_package_outputs(self.build_temp, dest_dir)
+            self.byte_compile([os.path.join(dest_dir, "ccllib.py")])
 
 
 setup(
