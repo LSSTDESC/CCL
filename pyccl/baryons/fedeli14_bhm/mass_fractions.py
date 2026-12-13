@@ -6,9 +6,9 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 from scipy.special import erf
 
-from ... import physical_constants as const
-from ...cosmology import Cosmology
-from ...halos.halo_model import HMCalculator
+from pyccl import physical_constants as const
+from pyccl.cosmology import Cosmology
+from pyccl.halos.halo_model import HMCalculator
 
 
 MassFraction = Callable[[ArrayLike], np.float64 | NDArray[np.float64]]
