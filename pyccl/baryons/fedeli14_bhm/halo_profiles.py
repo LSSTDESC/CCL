@@ -26,11 +26,21 @@ def _fourier_integral(
         \frac{\int_0^1 \mathrm{d}x\,s(x)j_0(qx)}
         {\int_0^1 \mathrm{d}x\,s(x)}.
 
+    The integral is evaluated using Gauss-Legendre quadrature
+    with progressively increasing order from 64 to 4096 nodes.
+    Each order must recover the analytical normalization before
+    the Fourier integral is evaluated. Individual wavenumbers
+    are accepted when successive estimates agree within the
+    numerical tolerances and satisfy the resolution criterion
+    :math:`|q| \leq 2n`, where :math:`n` is the quadrature order.
+    This heuristic criterion guards against insufficient
+    resolution of the oscillatory kernel.
+
     Args:
-        q: Dimensionless wavenumbers.
+        q: Dimensionless wavenumbers :math:`q=kR_\Delta`.
         shape: Radially weighted dimensionless density profile :math:`s(x)`,
             including the radial volume factor.
-        norm: Normalization integral.
+        norm: Analytical normalization integral of :math:`s(x)`.
 
     Returns:
         Dimensionless Fourier profile with the shape of ``q``.
@@ -53,23 +63,29 @@ def _fourier_integral(
         x = (x + 1) / 2
         weights = w * shape(x) / (2 * norm)
 
+        # Verify the analytical normalization before integration.
         if not np.isclose(
             np.sum(weights), 1.0, rtol=1e-8, atol=0,
         ):
             continue
 
+        # Evaluate in batches to limit memory usage.
         for i in range(0, pending.size, 256):
             idx = pending[i:i + 256]
             result[idx] = np.sinc(
                 qflat[idx, None] * x[None, :] / np.pi
             ) @ weights
 
+        # Guard against undersampling of the oscillatory kernel.
         resolved = np.abs(qflat[pending]) <= 2 * n
+
+        # Compare successive valid quadrature estimates.
         converged = np.isclose(
             result[pending], previous[pending],
             rtol=1e-7, atol=1e-9,
         )
 
+        # Retain wavenumbers requiring further refinement.
         pending = pending[~(resolved & converged)]
 
         if pending.size == 0:
