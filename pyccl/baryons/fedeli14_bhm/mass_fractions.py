@@ -38,8 +38,8 @@ def mass_fractions(
         hmc: Halo model calculator.
         rho_star: Comoving stellar density in
             :math:`M_\odot\,\mathrm{Mpc}^{-3}`, or a function of
-            scale factor. Defaults to
-            :math:`7\times10^8 h^2 M_\odot\,\mathrm{Mpc}^{-3}`.
+            scale factor. Will be set to
+            :math:`7\times10^8 h^2 M_\odot\,\mathrm{Mpc}^{-3}` if not specified.
             This constant density is illustrative and unsuitable
             for extrapolation to high redshift.
         m0_star: Stellar pivot mass in :math:`M_\odot`.
