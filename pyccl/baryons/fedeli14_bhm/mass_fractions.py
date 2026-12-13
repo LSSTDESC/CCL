@@ -25,8 +25,7 @@ def mass_fractions(
     m0_gas: float | None = None,
     sigma_gas: float = 3.0,
 ) -> tuple[MassFraction, MassFraction, MassFraction]:
-    r"""Compute halo mass fractions following `Fedeli (2014)
-    <https://arxiv.org/abs/1401.2997>`_ (Eqs. 3.1--3.3).
+    r"""Compute halo mass fractions.
 
     Fractions refer to equivalent dark matter only halo masses and
     need not sum to unity. The gas fraction excludes diffuse gas.
