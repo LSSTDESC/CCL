@@ -36,8 +36,15 @@ eh_struct* ccl_eh_struct_new(ccl_parameters *params, int wiggled) {
   double Req,Rd;
   Req=31.5*OBh2*1000./(eh->zeq*pow(th2p7,4));
   Rd=31.5*OBh2*1000./((1+eh->zdrag)*pow(th2p7,4));
-  eh->rsound=2/(3*eh->keq)*sqrt(6/Req)*
-    log((sqrt(1+Rd)+sqrt(Rd+Req))/(1+sqrt(Req)));
+  if(OBh2==0) {
+    // Analytical limit for zero baryon density.
+    eh->rsound=2*sqrt(6)/(3*eh->keq)*
+      (sqrt(1+eh->zeq/(1+eh->zdrag))-1);
+  }
+  else {
+    eh->rsound=2/(3*eh->keq)*sqrt(6/Req)*
+      log((sqrt(1+Rd)+sqrt(Rd+Req))/(1+sqrt(Req)));
+  }
 
   //This is Eq. 7 (but in h/Mpc)
   eh->kSilk=1.6*pow(OBh2,0.52)*pow(OMh2,0.73)*(1+pow(10.4*OMh2,-0.95))/params->h;
@@ -143,7 +150,10 @@ static double tsqr_EH(ccl_parameters *params,eh_struct *eh,double k)
   // We do this by default when obtaining the power spectrum.
   double tk;
   double b_frac=params->Omega_b/params->Omega_m;
-  if(eh->wiggled)
+  if(eh->wiggled && b_frac==0)
+    // Zero baryon limit of the CDM transfer function.
+    tk=tkEH_0(eh->keq,k,1,1);
+  else if(eh->wiggled)
     //Case with baryons (Eq 8)
     tk=b_frac*tkEH_b(eh,k)+(1-b_frac)*tkEH_c(eh,k);
   else {
