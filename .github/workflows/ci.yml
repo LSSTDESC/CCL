@@ -122,9 +122,9 @@ jobs:
 
       - name: Full compilation (to run C-level benchmarks)
         run: |
-          cmake -H. -Bbuild -DPYTHON_VERSION=0.0.0
-          make -Cbuild all
-          ./build/check_ccl
+          cmake -S . -B build
+          cmake --build build --parallel
+          ctest --test-dir build --output-on-failure
 
       - name: Unit tests
         run: |

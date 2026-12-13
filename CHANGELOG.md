@@ -21,6 +21,12 @@
   previous values. The non-Limber method FKEM still uses `'qag_quad'` for its
   Limber integrals (#1334).
 
+## Build system
+- Require CMake 3.22 or newer (and SWIG 4.0 or newer when building Python
+  bindings with `-DCCL_BUILD_PYTHON=ON`), fail fast when GSL or FFTW are
+  missing unless `-DCCL_DOWNLOAD_DEPS=ON` is passed, and stop installing
+  `check_ccl` into `<prefix>/bin` (run C tests via `ctest` instead).
+
 # v3.1.2 Changes
 - Fixed dynamic versioning
 

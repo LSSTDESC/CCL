@@ -15,10 +15,13 @@ def _compile_ccl(debug=False):
     if os.path.exists("build/CMakeCache.txt"):
         shutil.rmtree("build")
     os.makedirs("build", exist_ok=True)
-    v = sys.version_info
-    cmd = ["cmake", "-H.", "-Bbuild",
-           "-DPYTHON_VERSION=%d.%d.%d" % (v.major, v.minor, v.micro),
-           "-DPYTHON_EXECUTABLE=%s" % sys.executable]
+    cmd = [
+        "cmake", "-S", ".", "-B", "build",
+        "-DCCL_BUILD_PYTHON=ON",
+        "-DCCL_DOWNLOAD_DEPS=ON",
+        "-DBUILD_TESTING=OFF",
+        f"-DPython3_EXECUTABLE={sys.executable}",
+    ]
     if debug:
         cmd += ["-DCMAKE_BUILD_TYPE=Debug"]
     if call(cmd) != 0:
@@ -26,7 +29,8 @@ def _compile_ccl(debug=False):
             "Could not run CMake configuration. Make sure "
             "CMake is installed !")
 
-    if call(["make", "-Cbuild", "_ccllib"]) != 0:
+    if call(["cmake", "--build", "build", "--target", "ccllib",
+             "--parallel"]) != 0:
         raise Exception("Could not build CCL")
 
     # Finds the library under its different possible names

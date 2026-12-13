@@ -1,129 +1,60 @@
-# - Find the FFTW library
+# Find double-precision FFTW (fftw3).
 #
-# Usage:
-#   find_package(FFTW [REQUIRED] [QUIET] )
+# Imported target:
+#   FFTW::fftw3
 #
-# It sets the following variables:
-#   FFTW_FOUND               ... true if fftw is found on the system
-#   FFTW_LIBRARIES           ... full path to fftw library
-#   FFTW_INCLUDES            ... fftw include directory
+# Result variables:
+#   FFTW_FOUND, FFTW_INCLUDE_DIR, FFTW_LIBRARY, FFTW_INCLUDES, FFTW_LIBRARIES
 #
-# The following variables will be checked by the function
-#   FFTW_USE_STATIC_LIBS    ... if true, only static libraries are found
-#   FFTW_ROOT               ... if set, the libraries are exclusively searched
-#                               under this path
-#   FFTW_LIBRARY            ... fftw library to use
-#   FFTW_INCLUDE_DIR        ... fftw include directory
-#
-include(FindPkgConfig)
-#If environment variable FFTWDIR is specified, it has same effect as FFTW_ROOT
-if( NOT FFTW_ROOT AND ENV{FFTWDIR} )
-  set( FFTW_ROOT $ENV{FFTWDIR} )
-endif()
-# Check if we can use PkgConfig
-find_package(PkgConfig)
-#Determine from PKG
-if( PKG_CONFIG_FOUND AND NOT FFTW_ROOT )
-  pkg_check_modules( PKG_FFTW QUIET "fftw3" )
-endif()
-#Check whether to search static or dynamic libs
-set( CMAKE_FIND_LIBRARY_SUFFIXES_SAV ${CMAKE_FIND_LIBRARY_SUFFIXES} )
-if( ${FFTW_USE_STATIC_LIBS} )
-  set( CMAKE_FIND_LIBRARY_SUFFIXES ${CMAKE_STATIC_LIBRARY_SUFFIX} )
-else()
-  set( CMAKE_FIND_LIBRARY_SUFFIXES ${CMAKE_SHARED_LIBRARY_SUFFIX} )
-endif()
-if( FFTW_ROOT )
-  #find libs
-  find_library(
-    FFTW_LIB
-    NAMES "fftw3"
-    PATHS ${FFTW_ROOT}
-    PATH_SUFFIXES "lib" "lib64"
-    NO_DEFAULT_PATH
-  )
-  find_library(
-    FFTWF_LIB
-    NAMES "fftw3f"
-    PATHS ${FFTW_ROOT}
-    PATH_SUFFIXES "lib" "lib64"
-    NO_DEFAULT_PATH
-  )
-  find_library(
-    FFTWL_LIB
-    NAMES "fftw3l"
-    PATHS ${FFTW_ROOT}
-    PATH_SUFFIXES "lib" "lib64"
-    NO_DEFAULT_PATH
-  )
-  #find includes
-  find_path(
-    FFTW_INCLUDES
-    NAMES "fftw3.h"
-    PATHS ${FFTW_ROOT}
-    PATH_SUFFIXES "include"
-    NO_DEFAULT_PATH
-  )
-else()
+# Hints:
+#   FFTW_ROOT, ENV{FFTWDIR}, FFTW_USE_STATIC_LIBS
 
-  # search twice because many system ships a 'broken'
-  # fftw3.pc that does not properly declare system prefixes (e.g. /usr/lib)
-  # the search-twice trick will search our preferred paths
-  # before the system defaults (recommended in cmake docs).
-  # Without the second find_library,
-  # we will not look for system default paths when fftw3.pc misses /usr/lib
-
-  find_library(
-    FFTW_LIB
-    NAMES "fftw3"
-    PATHS ${PKG_FFTW_LIBRARY_DIRS} ${LIB_INSTALL_DIR}
-    NO_DEFAULT_PATH
-  )
-  find_library(
-    FFTW_LIB
-    NAMES "fftw3"
-  )
-  find_library(
-    FFTWF_LIB
-    NAMES "fftw3f"
-    PATHS ${PKG_FFTW_LIBRARY_DIRS} ${LIB_INSTALL_DIR}
-    NO_DEFAULT_PATH
-  )
-  find_library(
-    FFTWF_LIB
-    NAMES "fftw3f"
-  )
-  find_library(
-    FFTWL_LIB
-    NAMES "fftw3l"
-    PATHS ${PKG_FFTW_LIBRARY_DIRS} ${LIB_INSTALL_DIR}
-    NO_DEFAULT_PATH
-  )
-  find_library(
-    FFTWL_LIB
-    NAMES "fftw3l"
-  )
-  find_path(
-    FFTW_INCLUDES
-    NAMES "fftw3.h"
-    PATHS ${PKG_FFTW_INCLUDE_DIRS} ${INCLUDE_INSTALL_DIR}
-    NO_DEFAULT_PATH
-  )
-  find_path(
-    FFTW_INCLUDES
-    NAMES "fftw3.h"
-  )
-endif( FFTW_ROOT )
-set(FFTW_LIBRARIES ${FFTW_LIB})
-if(FFTWF_LIB)
-  set(FFTW_LIBRARIES ${FFTW_LIBRARIES} ${FFTWF_LIB})
-endif()
-if(FFTWL_LIB)
-  set(FFTW_LIBRARIES ${FFTW_LIBRARIES} ${FFTWL_LIB})
+if(NOT FFTW_ROOT AND DEFINED ENV{FFTWDIR} AND NOT "$ENV{FFTWDIR}" STREQUAL "")
+    set(FFTW_ROOT "$ENV{FFTWDIR}")
 endif()
 
-set( CMAKE_FIND_LIBRARY_SUFFIXES ${CMAKE_FIND_LIBRARY_SUFFIXES_SAV} )
+if(NOT FFTW_ROOT)
+    find_package(PkgConfig QUIET)
+    if(PKG_CONFIG_FOUND)
+        pkg_check_modules(PC_FFTW QUIET fftw3)
+    endif()
+endif()
+
+set(_fftw_orig_suffixes ${CMAKE_FIND_LIBRARY_SUFFIXES})
+if(FFTW_USE_STATIC_LIBS)
+    set(CMAKE_FIND_LIBRARY_SUFFIXES ${CMAKE_STATIC_LIBRARY_SUFFIX})
+endif()
+
+find_path(FFTW_INCLUDE_DIR
+    NAMES fftw3.h
+    HINTS ${PC_FFTW_INCLUDE_DIRS}
+    PATH_SUFFIXES include
+)
+
+find_library(FFTW_LIBRARY
+    NAMES fftw3
+    HINTS ${PC_FFTW_LIBRARY_DIRS}
+    PATH_SUFFIXES lib lib64
+)
+
+set(CMAKE_FIND_LIBRARY_SUFFIXES ${_fftw_orig_suffixes})
+unset(_fftw_orig_suffixes)
+
 include(FindPackageHandleStandardArgs)
-find_package_handle_standard_args(FFTW DEFAULT_MSG
-                                  FFTW_INCLUDES FFTW_LIBRARIES)
-mark_as_advanced(FFTW_INCLUDES FFTW_LIBRARIES FFTW_LIB FFTWF_LIB FFTWL_LIB)
+find_package_handle_standard_args(FFTW
+    REQUIRED_VARS FFTW_LIBRARY FFTW_INCLUDE_DIR
+)
+
+if(FFTW_FOUND)
+    set(FFTW_INCLUDES "${FFTW_INCLUDE_DIR}")
+    set(FFTW_LIBRARIES "${FFTW_LIBRARY}")
+    if(NOT TARGET FFTW::fftw3)
+        add_library(FFTW::fftw3 UNKNOWN IMPORTED)
+        set_target_properties(FFTW::fftw3 PROPERTIES
+            IMPORTED_LOCATION "${FFTW_LIBRARY}"
+            INTERFACE_INCLUDE_DIRECTORIES "${FFTW_INCLUDE_DIR}"
+        )
+    endif()
+endif()
+
+mark_as_advanced(FFTW_INCLUDE_DIR FFTW_LIBRARY)

@@ -30,10 +30,10 @@ install: ## Editable install using the environment's tools (pip --no-build-isola
 lint: ## Run flake8 with the project configuration
 	$(PYTHON) -m flake8 --config .flake8 --extend-exclude .conda-env,.test-venv,dist
 
-test-c: ## Build all C targets with CMake in BUILD_DIR and run ./check_ccl
-	cmake -H. -B$(BUILD_DIR) -DPYTHON_VERSION=0.0.0
-	$(MAKE) -C$(BUILD_DIR) all
-	./$(BUILD_DIR)/check_ccl
+test-c: ## Build all C targets with CMake in BUILD_DIR and run CTest
+	cmake -S . -B $(BUILD_DIR)
+	cmake --build $(BUILD_DIR) --parallel
+	ctest --test-dir $(BUILD_DIR) --output-on-failure
 
 test: ## Run the Python unit tests (pytest pyccl); requires 'make install'
 	$(PYTHON) -m pytest -vv pyccl

@@ -49,9 +49,9 @@ To also run the benchmark suite or C unit tests (matching CI):
 OMP_NUM_THREADS=2 pytest -vv benchmarks
 
 # C-level tests
-cmake -H. -Bbuild -DPYTHON_VERSION=0.0.0
-make -Cbuild all
-./build/check_ccl
+cmake -S . -B build
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
 ```
 
 ### Makefile shortcuts
