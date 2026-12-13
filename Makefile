@@ -3,11 +3,6 @@ PYTHON_EXE = $(shell $(PYTHON) -c "import sys; print(sys.executable)")
 OMP_NUM_THREADS ?= 2
 export OMP_NUM_THREADS
 
-# On macOS the conda libraries (GSL, FFTW) must be findable at run time.
-ifneq ($(CONDA_PREFIX),)
-export DYLD_FALLBACK_LIBRARY_PATH := $(CONDA_PREFIX)/lib$(if $(DYLD_FALLBACK_LIBRARY_PATH),:$(DYLD_FALLBACK_LIBRARY_PATH))
-endif
-
 define configure_and_build
 	@if [ ! -f $(1)/CMakeCache.txt ]; then \
 		cmake -S . -B $(1) \
