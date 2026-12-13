@@ -10,6 +10,7 @@ include pyccl/CMakeLists.txt
 include LICENSE
 include LICENSE_COSMICEMU
 include README.md
+prune adr
 prune doc
 prune readthedocs
 prune .travis
