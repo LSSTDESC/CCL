@@ -26,7 +26,7 @@ def _fourier_integral(
 
     Args:
         q: Dimensionless wavenumbers.
-        shape: Radially weighted dimensionless density profile,
+        shape: Radially weighted dimensionless density profile $s$,
             including the radial volume factor.
         norm: Normalization integral.
 
