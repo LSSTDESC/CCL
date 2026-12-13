@@ -483,7 +483,7 @@ def test_pk2d_from_model_smoke():
 
 @pytest.mark.parametrize("model", ["eisenstein_hu", "eisenstein_hu_nowiggles"])
 def test_pk2d_zero_baryons(model):
-    """Tests that the Eisenstein-Hu power spectrum has a continuous zero baryon limit."""
+    """Tests that the Eisenstein-Hu zero baryon limit is continuous."""
     k = np.geomspace(1e-4, 1e2, 256)
 
     def compute(omega_b):
