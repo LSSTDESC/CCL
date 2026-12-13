@@ -26,6 +26,10 @@
   bindings with `-DCCL_BUILD_PYTHON=ON`), fail fast when GSL or FFTW are
   missing unless `-DCCL_DOWNLOAD_DEPS=ON` is passed, and stop installing
   `check_ccl` into `<prefix>/bin` (run C tests via `ctest` instead).
+- Remove the legacy `setup.py develop` command and `--debug` global option;
+  add side-by-side `Release`, `RelWithDebInfo` (profiling), and `Debug`
+  developer builds (`CMakePresets.json` and `Makefile` `build-*`/`use-*`
+  targets) while isolating non-editable package builds in `Release` mode.
 
 # v3.1.2 Changes
 - Fixed dynamic versioning

@@ -26,6 +26,7 @@ target_link_libraries(ccllib PRIVATE
     Python3::Module
     Python3::NumPy
     objlib
+    ccl_compile_settings
 )
 
 # SWIG >= 4.4 triggers an int-conversion error in NumPy's import_array() on
@@ -34,3 +35,5 @@ check_c_compiler_flag(-Wno-error=int-conversion CCL_HAS_WNO_ERROR_INT_CONVERSION
 if(CCL_HAS_WNO_ERROR_INT_CONVERSION)
     target_compile_options(ccllib PRIVATE -Wno-error=int-conversion)
 endif()
+
+ccl_enable_macos_dsym(ccllib)

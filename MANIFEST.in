@@ -15,3 +15,7 @@ prune doc
 prune readthedocs
 prune .travis
 exclude .*
+exclude CMakePresets.json
+exclude pyccl/_ccllib.so
+exclude pyccl/ccllib.py
+global-exclude *.dSYM *.dSYM/*

@@ -6,55 +6,89 @@ from subprocess import call
 from setuptools import Distribution as _distribution
 from setuptools import setup
 from setuptools.command.build_py import build_py as _build
-from setuptools.command.develop import develop as _develop
 
 
-def _compile_ccl(debug=False):
-    # Clean stale CMake cache to avoid cross-version contamination
-    # (e.g. when cibuildwheel builds multiple Python versions sequentially).
-    if os.path.exists("build/CMakeCache.txt"):
-        shutil.rmtree("build")
-    os.makedirs("build", exist_ok=True)
+def _cache_matches(build_dir, expected_source, expected_python):
+    cache_path = os.path.join(build_dir, "CMakeCache.txt")
+    if not os.path.exists(cache_path):
+        return True
+    found = {}
+    with open(cache_path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            if line.startswith(("#", "//")) or "=" not in line:
+                continue
+            key_type, value = line.rstrip("\n").split("=", 1)
+            key = key_type.split(":", 1)[0]
+            if key in ("CMAKE_HOME_DIRECTORY", "Python3_EXECUTABLE"):
+                found[key] = value
+    if (
+        "CMAKE_HOME_DIRECTORY" not in found
+        or "Python3_EXECUTABLE" not in found
+    ):
+        return False
+    return (
+        os.path.realpath(found["CMAKE_HOME_DIRECTORY"])
+        == os.path.realpath(expected_source)
+        and os.path.abspath(found["Python3_EXECUTABLE"])
+        == os.path.abspath(expected_python)
+    )
+
+
+def _compile_ccl(build_dir, download_deps, build_testing, target=None):
+    if not _cache_matches(build_dir, ".", sys.executable):
+        shutil.rmtree(build_dir)
+    os.makedirs(build_dir, exist_ok=True)
     cmd = [
-        "cmake", "-S", ".", "-B", "build",
+        "cmake", "-S", ".", "-B", build_dir,
+        "-DCMAKE_BUILD_TYPE=Release",
         "-DCCL_BUILD_PYTHON=ON",
-        "-DCCL_DOWNLOAD_DEPS=ON",
-        "-DBUILD_TESTING=OFF",
+        f"-DCCL_DOWNLOAD_DEPS={'ON' if download_deps else 'OFF'}",
+        f"-DBUILD_TESTING={'ON' if build_testing else 'OFF'}",
         f"-DPython3_EXECUTABLE={sys.executable}",
     ]
-    if debug:
-        cmd += ["-DCMAKE_BUILD_TYPE=Debug"]
     if call(cmd) != 0:
-        raise Exception(
+        raise RuntimeError(
             "Could not run CMake configuration. Make sure "
-            "CMake is installed !")
+            "CMake is installed !"
+        )
 
-    if call(["cmake", "--build", "build", "--target", "ccllib",
-             "--parallel"]) != 0:
-        raise Exception("Could not build CCL")
+    build_cmd = ["cmake", "--build", build_dir, "--parallel"]
+    if target is not None:
+        build_cmd += ["--target", target]
+    if call(build_cmd) != 0:
+        raise RuntimeError("Could not build CCL")
 
-    # Finds the library under its different possible names
-    if os.path.exists("build/pyccl/_ccllib.so"):
-        call(["cp", "build/pyccl/_ccllib.so", "pyccl/"])
-    else:
-        raise Exception("Could not find wrapper shared library, "
-                        "compilation must have failed.")
-    if call(["cp", "build/pyccl/ccllib.py", "pyccl/"]) != 0:
-        raise Exception("Could not find python module, "
-                        "SWIG must have failed.")
+
+def _link_editable_outputs(build_dir):
+    for name in ("_ccllib.so", "ccllib.py"):
+        src = os.path.join(build_dir, "pyccl", name)
+        if not os.path.exists(src):
+            raise RuntimeError(
+                f"Could not find {name} in {build_dir}/pyccl; "
+                "compilation or SWIG must have failed."
+            )
+        dst = os.path.join("pyccl", name)
+        if os.path.lexists(dst):
+            os.unlink(dst)
+        os.symlink(os.path.relpath(src, "pyccl"), dst)
+
+
+def _copy_package_outputs(build_dir, dest_dir):
+    os.makedirs(dest_dir, exist_ok=True)
+    for name in ("_ccllib.so", "ccllib.py"):
+        src = os.path.join(build_dir, "pyccl", name)
+        if not os.path.exists(src):
+            raise RuntimeError(
+                f"Could not find {name} in {build_dir}/pyccl; "
+                "compilation or SWIG must have failed."
+            )
+        dst = os.path.join(dest_dir, name)
+        if os.path.lexists(dst):
+            os.unlink(dst)
+        shutil.copy2(src, dst)
 
 
 class Distribution(_distribution):
-    global_options = _distribution.global_options
-
-    global_options += [
-        ("debug", None, "Debug build"),
-    ]
-
-    def __init__(self, attr=None):
-        self.debug = False
-        super().__init__(attr)
-
     def has_ext_modules(self):
         return True
 
@@ -62,20 +96,44 @@ class Distribution(_distribution):
 class Build(_build):
     """Specialized Python source builder."""
 
-    def run(self):
-        _compile_ccl(debug=self.distribution.debug)
-        _build.run(self)
+    def initialize_options(self):
+        super().initialize_options()
+        self.build_temp = None
 
+    def finalize_options(self):
+        super().finalize_options()
+        self.set_undefined_options(
+            "build",
+            ("build_temp", "build_temp"),
+        )
 
-class Develop(_develop):
-    """Specialized Python develop mode."""
     def run(self):
-        _compile_ccl(debug=self.distribution.debug)
-        _develop.run(self)
+        if getattr(self, "editable_mode", False):
+            build_dir = os.path.join("build", "release")
+            _compile_ccl(
+                build_dir=build_dir,
+                download_deps=False,
+                build_testing=True,
+                target=None,
+            )
+            _link_editable_outputs(build_dir)
+            _build.run(self)
+        else:
+            _build.run(self)
+            _compile_ccl(
+                build_dir=self.build_temp,
+                download_deps=True,
+                build_testing=False,
+                target="ccllib",
+            )
+            _copy_package_outputs(
+                self.build_temp,
+                os.path.join(self.build_lib, "pyccl"),
+            )
 
 
 setup(
     distclass=Distribution,
     setup_requires=['setuptools_scm'],
-    cmdclass={'build_py': Build, 'develop': Develop},
+    cmdclass={'build_py': Build},
 )

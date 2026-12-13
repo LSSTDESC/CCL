@@ -122,9 +122,8 @@ jobs:
 
       - name: Full compilation (to run C-level benchmarks)
         run: |
-          cmake -S . -B build
-          cmake --build build --parallel
-          ctest --test-dir build --output-on-failure
+          cmake --build build/release --parallel
+          ctest --test-dir build/release --output-on-failure
 
       - name: Unit tests
         run: |

@@ -37,6 +37,7 @@ examples/*.pdf
 *.pyc
 build/*
 dist/*
+.test-venv/
 tests/.ipynb_checkpoints/*
 examples/.ipynb_checkpoints/*
 examples/*.pdf

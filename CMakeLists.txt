@@ -86,6 +86,36 @@ endif()
 #
 
 check_c_compiler_flag(-fno-common CCL_HAS_FNO_COMMON)
+check_c_compiler_flag(-fno-omit-frame-pointer CCL_HAS_FNO_OMIT_FP)
+check_c_compiler_flag(-mno-omit-leaf-frame-pointer CCL_HAS_MNO_OMIT_LEAF_FP)
+
+add_library(ccl_compile_settings INTERFACE)
+target_compile_options(ccl_compile_settings INTERFACE
+    $<$<BOOL:${CCL_HAS_FNO_COMMON}>:-fno-common>
+    $<$<CONFIG:Release,RelWithDebInfo>:-O3>
+    $<$<CONFIG:RelWithDebInfo,Debug>:-g>
+    $<$<AND:$<CONFIG:RelWithDebInfo,Debug>,$<BOOL:${CCL_HAS_FNO_OMIT_FP}>>:-fno-omit-frame-pointer>
+    $<$<AND:$<CONFIG:RelWithDebInfo>,$<BOOL:${CCL_HAS_MNO_OMIT_LEAF_FP}>>:-mno-omit-leaf-frame-pointer>
+    $<$<CONFIG:Debug>:-O0>
+    $<$<CONFIG:Debug>:-U_FORTIFY_SOURCE>
+)
+target_compile_definitions(ccl_compile_settings INTERFACE
+    $<$<CONFIG:Release,RelWithDebInfo>:NDEBUG>
+)
+
+if(APPLE)
+    find_program(CCL_DSYMUTIL dsymutil)
+endif()
+
+function(ccl_enable_macos_dsym target_name)
+    if(APPLE AND CCL_DSYMUTIL)
+        add_custom_command(TARGET ${target_name} POST_BUILD
+            COMMAND "$<IF:$<CONFIG:Debug,RelWithDebInfo>,${CCL_DSYMUTIL},${CMAKE_COMMAND}>"
+                    "$<IF:$<CONFIG:Debug,RelWithDebInfo>,$<TARGET_FILE:${target_name}>,-E>"
+                    "$<$<NOT:$<CONFIG:Debug,RelWithDebInfo>>:true>"
+            VERBATIM)
+    endif()
+endfunction()
 
 add_library(objlib OBJECT ${CCL_SRC})
 set_target_properties(objlib PROPERTIES
@@ -98,18 +128,14 @@ target_include_directories(objlib PUBLIC
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
-target_compile_options(objlib PRIVATE
-    $<$<BOOL:${CCL_HAS_FNO_COMMON}>:-fno-common>
-    $<$<CONFIG:Release>:-O3>
-)
-target_compile_definitions(objlib PRIVATE
-    $<$<CONFIG:Release>:NDEBUG>
-)
-target_link_libraries(objlib PUBLIC
-    GSL::gsl
-    FFTW::fftw3
-    m
-    $<$<BOOL:${OpenMP_C_FOUND}>:OpenMP::OpenMP_C>
+target_link_libraries(objlib
+    PRIVATE
+        ccl_compile_settings
+    PUBLIC
+        GSL::gsl
+        FFTW::fftw3
+        m
+        $<$<BOOL:${OpenMP_C_FOUND}>:OpenMP::OpenMP_C>
 )
 if(TARGET GSL)
     add_dependencies(objlib GSL)
@@ -125,6 +151,7 @@ set_target_properties(ccl PROPERTIES
     VERSION ${PROJECT_VERSION}
     SOVERSION ${PROJECT_VERSION_MAJOR}
 )
+ccl_enable_macos_dsym(ccl)
 
 # C unit test suite
 if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
@@ -143,7 +170,11 @@ if(PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
             target_link_options(check_ccl PRIVATE "-Wl,--no-gc-sections")
         endif()
     endif()
-    target_link_libraries(check_ccl PRIVATE ccl)
+    if(UNIX AND NOT APPLE)
+        set_target_properties(check_ccl PROPERTIES ENABLE_EXPORTS ON)
+    endif()
+    target_link_libraries(check_ccl PRIVATE ccl ccl_compile_settings)
+    ccl_enable_macos_dsym(check_ccl)
     add_test(NAME check_ccl COMMAND check_ccl WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
 endif()
 
