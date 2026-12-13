@@ -79,8 +79,9 @@ def _fourier_integral(
 
 
 class GasHaloProfile(HaloProfile):
-    r"""Gas density profile following `Fedeli (2014)
-    <https://arxiv.org/abs/1401.2997>`_ (Eq. 4.8).
+    """Gas density profile.
+    
+    Implements (Eq. 4.8) from the Fedeli (2014).
 
     .. math::
         \rho_{\rm g}(r) =
