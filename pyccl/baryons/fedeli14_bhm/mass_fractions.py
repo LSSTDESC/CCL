@@ -1,4 +1,4 @@
-"""Halo mass fractions following Fedeli (2014)."""
+"""Halo mass fractions following `Fedeli (2014)<https://arxiv.org/abs/1401.2997>`_ (Eqs. 3.1--3.3)"""
 
 from typing import Callable
 
