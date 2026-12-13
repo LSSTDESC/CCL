@@ -1,4 +1,6 @@
-"""Halo density profiles following `Fedeli (2014) <https://arxiv.org/abs/1401.2997>`_."""
+"""Halo density profiles following
+`Fedeli (2014) <https://arxiv.org/abs/1401.2997>`_.
+"""
 
 from typing import Callable
 
@@ -26,7 +28,7 @@ def _fourier_integral(
 
     Args:
         q: Dimensionless wavenumbers.
-        shape: Radially weighted dimensionless density profile $s$,
+        shape: Radially weighted dimensionless density profile :math:`s(x)`,
             including the radial volume factor.
         norm: Normalization integral.
 
@@ -79,9 +81,9 @@ def _fourier_integral(
 
 
 class GasHaloProfile(HaloProfile):
-    """Gas density profile.
-    
-    Implements (Eq. 4.8) from the Fedeli (2014).
+    r"""Gas density profile.
+
+    Implements Eq. (4.8) from Fedeli (2014).
 
     .. math::
         \rho_{\rm g}(r) =
@@ -206,9 +208,9 @@ class GasHaloProfile(HaloProfile):
 
 
 class StellarHaloProfile(HaloProfile):
-    """Stellar density profile.
-    
-    Implements eq. (4.11) from Fedeli (2014).
+    r"""Stellar density profile.
+
+    Implements Eq. (4.11) from Fedeli (2014).
 
     .. math::
         \rho_\star(r) =
