@@ -83,7 +83,7 @@ def test_stellar_fraction_shape(cosmo, hmc):
 
 @pytest.mark.parametrize("a", [0.25, 0.5, 0.75, 1.0])
 def test_stellar_normalization(cosmo, hmc, a):
-    """Tests that independent integration recovers the stellar density."""
+    """Tests that adaptive quadrature recovers the stellar density."""
     rho_star = 7e8 * cosmo["h"]**2
     rho_m = (
         ccl.physical_constants.RHO_CRITICAL
@@ -95,10 +95,11 @@ def test_stellar_normalization(cosmo, hmc, a):
     )
 
     def integrand(logM):
-        """Return the stellar mass density integrand."""
+        """Return the total halo mass density integrand."""
         M = 10**logM
         return M * hmc.mass_function(cosmo, M, a)
 
+    # Use adaptive quadrature instead of native Simpson integration.
     mass_density = quad(
         integrand, 6, 16, epsabs=0, epsrel=1e-7,
     )[0]
@@ -108,6 +109,7 @@ def test_stellar_normalization(cosmo, hmc, a):
         6, 16, epsabs=0, epsrel=1e-7,
     )[0]
 
+    # Independently reconstruct the low mass correction.
     correction = (rho_m - mass_density) * f_star(1e6)
 
     np.testing.assert_allclose(
@@ -116,8 +118,8 @@ def test_stellar_normalization(cosmo, hmc, a):
     )
 
 
-def test_stellar_normalization_convergence(cosmo):
-    """Tests that the stellar normalization converges with mass sampling."""
+def test_stellar_mass_sampling_stability(cosmo):
+    """Tests that stellar normalization is stable with finer mass sampling."""
     _, f_star_coarse, _ = mass_fractions(
         cosmo, 1.0, _make_hmc(nM=512),
     )
@@ -154,8 +156,8 @@ def test_mass_fraction_shapes(cosmo, hmc):
 
 
 @pytest.mark.parametrize("a", [0.25, 0.5, 0.75, 1.0])
-def test_stellar_mass_bounds_convergence(cosmo, a):
-    """Tests that stellar normalization converges with integration bounds."""
+def test_stellar_mass_bounds_stability(cosmo, a):
+    """Tests that stellar normalization is stable under wider mass bounds."""
     _, f_star, _ = mass_fractions(
         cosmo, a, _make_hmc(nM=1024),
     )
