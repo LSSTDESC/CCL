@@ -1,3 +1,9 @@
+# Full development and CI environment for CCL.
+# This file includes build/test/lint tools and all optional cosmology and
+# emulator backends (e.g., camb, classy, isitgr, baccoemu, velocileptors)
+# required to run the complete test and benchmark suites.
+# Running CCL itself only requires the core dependencies in pyproject.toml
+# plus whichever optional backends you intend to use.
 channels:
   - conda-forge
   - nodefaults
