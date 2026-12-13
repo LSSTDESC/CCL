@@ -1,4 +1,8 @@
-"""Halo mass fractions following `Fedeli (2014)<https://arxiv.org/abs/1401.2997>`_ (Eqs. 3.1--3.3)"""
+"""Halo mass fractions.
+
+Following `Fedeli (2014) <https://arxiv.org/abs/1401.2997>`_
+(Eqs. 3.1--3.3).
+"""
 
 from typing import Callable
 
@@ -33,31 +37,40 @@ def mass_fractions(
     stellar density.
 
     Args:
-        cosmo: Cosmology object.
-        a: Scale factor.
+        cosmo: :class:`~pyccl.cosmology.Cosmology` object.
+        a: Cosmic scale factor of the FLRW metric.
         hmc: Halo model calculator.
         rho_star: Comoving stellar density in
-            :math:`M_\odot\,\mathrm{Mpc}^{-3}`, or a function of
-            scale factor. Will be set to
-            :math:`7\times10^8 h^2 M_\odot\,\mathrm{Mpc}^{-3}` if not specified.
+            :math:`M_\odot\,\mathrm{Mpc}^{-3}`. Can be given
+            as a function of scale factor. Will be set to
+            :math:`7\times10^8 h^2 M_\odot\,\mathrm{Mpc}^{-3}`
+            if not specified.
             This constant density is illustrative and unsuitable
             for extrapolation to high redshift.
         m0_star: Stellar pivot mass in :math:`M_\odot`.
-            Defaults to :math:`5\times10^{12}h^{-1}M_\odot`.
+            Will be set to :math:`5\times10^{12}h^{-1}M_\odot`
+            if unspecified.
         sigma_star: Stellar fraction width in
             :math:`\log_{10}(M/M_{0,\star})`.
         m0_gas: Minimum bound gas halo mass in :math:`M_\odot`.
-            Defaults to :math:`10^{12}h^{-1}M_\odot`.
+            Will be set to :math:`10^{12}h^{-1}M_\odot`
+            if unspecified.
         sigma_gas: Gas fraction width in
             :math:`\log_{10}(M/M_{0,\mathrm{g}})`.
 
     Returns:
-        Bound gas, stellar and dark matter mass fraction functions,
-        respectively, accepting scalar or array masses in
+        Tuple containing the bound gas, stellar and dark matter
+        mass fraction functions, respectively, accepting scalar
+        or array masses in
         :math:`M_\odot`.
 
     Raises:
-        ValueError: If parameters or stellar normalization are invalid.
+        ValueError: If the scale factor, mass scales or widths are
+            non-positive or non-finite, the stellar density is
+            negative, non-finite or exceeds the baryon density,
+            or the stellar normalization integral is non-positive
+            or non-finite. The returned functions also raise
+            ValueError for non-positive or non-finite halo masses.
     """
     if not np.isfinite(a) or a <= 0:
         raise ValueError("a must be positive and finite.")
