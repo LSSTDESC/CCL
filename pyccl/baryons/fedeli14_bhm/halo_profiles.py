@@ -6,6 +6,7 @@ from typing import Callable
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
+from scipy.integrate import quad
 from scipy.special import gamma, gammainc, hyp2f1, roots_legendre
 
 from pyccl.cosmology import Cosmology
@@ -15,10 +16,91 @@ from pyccl.baryons.fedeli14_bhm.mass_fractions import MassFraction
 from pyccl.baryons.fedeli14_bhm._validation import _validate_scalar
 
 
+def _adaptive_fourier_integral(
+    q: float,
+    amplitude: Callable[[ArrayLike], float | NDArray[np.float64]],
+    norm: float,
+    scale: float,
+) -> float:
+    """Evaluate a normalized spherical Fourier transform adaptively.
+
+    Radial integration intervals resolve the characteristic density
+    scale. Oscillatory quadrature resolves the sine kernel at large
+    wavenumbers.
+
+    Args:
+        q: Dimensionless wavenumber.
+        amplitude: Radial density shape weighted by one power of radius.
+        norm: Integral of the radially weighted density shape.
+        scale: Characteristic radius relative to the halo radius.
+
+    Returns:
+        Normalized Fourier profile.
+
+    Raises:
+        RuntimeError: If numerical integration fails to converge.
+    """
+    q = abs(q)
+
+    if q == 0:
+        return 1.0
+
+    edges = [0.0]
+    edge = min(scale, 1.0)
+
+    while edge < 1.0:
+        edges.append(edge)
+        edge *= 10
+
+    edges.append(1.0)
+
+    total = 0.0
+    error = 0.0
+    epsabs = 1e-12 / (len(edges) - 1)
+
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        if q < 1:
+            result = quad(
+                lambda x: x * amplitude(x) * np.sinc(q * x / np.pi),
+                lo, hi,
+                epsabs=epsabs * norm,
+                epsrel=1e-10,
+                full_output=True,
+            )
+            normalization = norm
+        else:
+            result = quad(
+                amplitude,
+                lo, hi,
+                weight="sin",
+                wvar=q,
+                epsabs=epsabs * q * norm,
+                epsrel=1e-10,
+                full_output=True,
+            )
+            normalization = q * norm
+
+        if len(result) != 3:
+            raise RuntimeError("Adaptive Fourier integration failed.")
+
+        total += result[0] / normalization
+        error += abs(result[1]) / normalization
+
+    if (
+        not np.isfinite(total)
+        or not np.isfinite(error)
+        or error > 1e-9
+    ):
+        raise RuntimeError("Adaptive Fourier integration did not converge.")
+
+    return total
+
+
 def _fourier_integral(
     q: ArrayLike,
-    shape: Callable[[NDArray[np.float64]], NDArray[np.float64]],
+    amplitude: Callable[[ArrayLike], float | NDArray[np.float64]],
     norm: float | np.float64,
+    scale: float,
 ) -> NDArray[np.float64]:
     r"""Evaluate a normalized spherical Fourier integral.
 
@@ -35,34 +117,45 @@ def _fourier_integral(
     numerical tolerances and satisfy the resolution criterion
     :math:`|q| \leq 2n`, where :math:`n` is the quadrature order.
     This heuristic criterion guards against insufficient
-    resolution of the oscillatory kernel.
+    resolution of the oscillatory kernel. Unresolved integrals
+    are evaluated using adaptive quadrature over radial intervals
+    that resolve the characteristic density scale.
 
     Args:
         q: Dimensionless wavenumbers :math:`q=kR_\Delta`.
-        shape: Radially weighted dimensionless density profile :math:`s(x)`,
-            including the radial volume factor.
+        amplitude: Dimensionless density profile weighted by one
+            power of radius, :math:`s(x)/x`.
         norm: Analytical normalization integral of :math:`s(x)`.
+        scale: Characteristic radius relative to the halo radius.
 
     Returns:
         Dimensionless Fourier profile with the shape of ``q``.
 
     Raises:
+        ValueError: If wavenumbers are not finite.
         RuntimeError: If normalization or convergence fails.
     """
     if not np.isfinite(norm) or norm <= 0:
         raise RuntimeError("Invalid Fedeli profile normalization.")
 
     q = np.asarray(q, dtype=float)
+
+    if not np.all(np.isfinite(q)):
+        raise ValueError("Fourier wavenumbers must be finite.")
+
     qflat = q.ravel()
 
     result = np.empty_like(qflat)
     previous = np.full_like(qflat, np.nan)
-    pending = np.arange(qflat.size)
+    pending = np.flatnonzero(np.abs(qflat) <= 8192)
+    adaptive = np.flatnonzero(np.abs(qflat) > 8192)
 
     for n in (64, 128, 256, 512, 1024, 2048, 4096):
+        if pending.size == 0:
+            break
         x, w = roots_legendre(n)
         x = (x + 1) / 2
-        weights = w * shape(x) / (2 * norm)
+        weights = w * x * amplitude(x) / (2 * norm)
 
         # Verify the analytical normalization before integration.
         if not np.isclose(
@@ -89,12 +182,15 @@ def _fourier_integral(
         # Retain wavenumbers requiring further refinement.
         pending = pending[~(resolved & converged)]
 
-        if pending.size == 0:
-            return result.reshape(q.shape)
-
         previous[pending] = result[pending]
 
-    raise RuntimeError("Fedeli Fourier integral did not converge.")
+    # Evaluate unresolved integrals using adaptive quadrature.
+    for idx in np.concatenate((adaptive, pending)):
+        result[idx] = _adaptive_fourier_integral(
+            qflat[idx], amplitude, norm, scale,
+        )
+
+    return result.reshape(q.shape)
 
 
 class GasHaloProfile(HaloProfile):
@@ -214,9 +310,9 @@ class GasHaloProfile(HaloProfile):
         R = self.mass_def.get_radius(cosmo, M_use, a) / a
         q = R[:, None] * k_use[None, :]
 
-        def shape(x: NDArray[np.float64]) -> NDArray[np.float64]:
-            """Return the radially weighted gas density shape."""
-            return x**2 * (1 + (x / self.r_c)**2)**(-1.5 * self.beta)
+        def amplitude(x: ArrayLike) -> float | NDArray[np.float64]:
+            """Return the gas sine transform amplitude."""
+            return x * (1 + (x / self.r_c)**2)**(-1.5 * self.beta)
 
         component_mass = M_use * self.f_gas(M_use)
         active = component_mass != 0
@@ -225,7 +321,8 @@ class GasHaloProfile(HaloProfile):
         if np.any(active):
             prof[active] = (
                 _fourier_integral(
-                    q[active], shape, self._normalization(),
+                    q[active], amplitude,
+                    self._normalization(), self.r_c,
                 )
                 * component_mass[active, None]
             )
@@ -390,12 +487,15 @@ class StellarHaloProfile(HaloProfile):
                 (1 + (q_active * self.r_t)**2) * norm
             )
         elif np.any(active):
-            def shape(x: NDArray[np.float64]) -> NDArray[np.float64]:
-                """Return the radially weighted stellar density shape."""
-                return x * np.exp(-(x / self.r_t)**self.alpha)
+            def amplitude(
+                x: ArrayLike,
+            ) -> float | NDArray[np.float64]:
+                """Return the stellar sine transform amplitude."""
+                return np.exp(-(x / self.r_t)**self.alpha)
 
             prof[active] = _fourier_integral(
-                q_active, shape, self._normalization(),
+                q_active, amplitude,
+                self._normalization(), self.r_t,
             )
 
         prof *= component_mass[:, None]

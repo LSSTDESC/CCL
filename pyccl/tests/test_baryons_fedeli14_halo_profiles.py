@@ -1,6 +1,7 @@
 """Tests for the Fedeli halo density profiles."""
 
 import numpy as np
+from scipy.special import dawsn
 import pytest
 from scipy.integrate import quad
 
@@ -339,9 +340,9 @@ def test_concentrated_profile_normalization(cosmo, cls, kwargs):
     )
 
 
-@pytest.mark.parametrize("r_t", [1e-8, 1e-10])
-def test_unresolved_stellar_profile(cosmo, r_t):
-    """Tests that unresolved numerical profiles raise a convergence error."""
+@pytest.mark.parametrize("r_t", [1e-4, 1e-6, 1e-8, 1e-10])
+def test_concentrated_stellar_profile(cosmo, r_t):
+    """Tests that concentrated stellar profiles match Dawson's integral."""
     profile = StellarHaloProfile(
         mass_def="200m",
         f_star=fraction,
@@ -349,8 +350,18 @@ def test_unresolved_stellar_profile(cosmo, r_t):
         alpha=2.0,
     )
 
-    with pytest.raises(RuntimeError, match="did not converge"):
-        profile.fourier(cosmo, 0.0, 1e14, 1.0)
+    M = 1e14
+    a = 1.0
+    R = ccl.halos.MassDef200m.get_radius(cosmo, M, a) / a
+    q = np.array([0, 0.1, 100, 8192, 15000, 1e5])
+    t = q[1:] * r_t
+
+    expected = np.r_[1.0, 2 * dawsn(t / 2) / t]
+    actual = profile.fourier(cosmo, q / R, M, a) / (M * fraction(M))
+
+    np.testing.assert_allclose(
+        actual, expected, rtol=1e-9, atol=1e-10,
+    )
 
 
 @pytest.mark.parametrize(
@@ -427,7 +438,7 @@ def test_invalid_fourier_normalization(norm):
     from pyccl.baryons.fedeli14_bhm.halo_profiles import _fourier_integral
 
     with pytest.raises(RuntimeError, match="Invalid Fedeli profile"):
-        _fourier_integral(np.array([0.0, 1.0]), lambda x: x**2, norm)
+        _fourier_integral(np.array([0.0, 1.0]), lambda x: x, norm, 1.0)
 
 
 @pytest.mark.parametrize("cls, kwargs, parameter", [
@@ -519,4 +530,110 @@ def test_mixed_fraction_fourier(cosmo, cls, name, kwargs):
         expected / M[2:, None],
         rtol=1e-7,
         atol=1e-9,
+    )
+
+
+@pytest.mark.parametrize("cls, kwargs, scale", [
+    (GasHaloProfile, {"f_gas": fraction}, 0.05),
+    (GasHaloProfile, {
+        "f_gas": fraction, "beta": 1.5, "r_c": 0.01,
+    }, 0.01),
+    (StellarHaloProfile, {
+        "f_star": fraction, "alpha": 2.0,
+    }, 0.03),
+])
+def test_large_wavenumber_fourier(cosmo, cls, kwargs, scale):
+    """Tests that large wavenumber transforms match composite quadrature."""
+    from scipy.special import roots_legendre
+
+    profile = cls(mass_def="200m", **kwargs)
+
+    M = 1e14
+    a = 1.0
+    R = ccl.halos.MassDef200m.get_radius(cosmo, M, a) / a
+
+    q = np.array([
+        1000.0, 8191.0, 8192.0, 8193.0,
+        15000.0, 30000.0, 100000.0,
+    ])
+
+    nodes, weights = roots_legendre(32)
+    expected = []
+
+    for qi in q:
+        n_panels = int(np.ceil(max(qi / np.pi, 10 / scale)))
+        edges = np.linspace(0, 1, n_panels + 1)
+        mid = (edges[:-1] + edges[1:]) / 2
+        half = np.diff(edges) / 2
+
+        x = mid[:, None] + half[:, None] * nodes[None, :]
+        w = half[:, None] * weights[None, :]
+
+        if cls is GasHaloProfile:
+            shape = x**2 * (
+                1 + (x / profile.r_c)**2
+            )**(-1.5 * profile.beta)
+        else:
+            shape = x * np.exp(-(x / profile.r_t)**profile.alpha)
+
+        expected.append(
+            np.sum(w * shape * np.sinc(qi * x / np.pi))
+            / np.sum(w * shape)
+        )
+
+    actual = profile.fourier(cosmo, q / R, M, a) / (M * fraction(M))
+
+    np.testing.assert_allclose(
+        actual, expected, rtol=1e-7, atol=1e-9,
+    )
+
+
+@pytest.mark.parametrize("q", [np.nan, np.inf, -np.inf])
+def test_nonfinite_fourier_wavenumber(q):
+    """Tests that nonfinite numerical Fourier wavenumbers are rejected."""
+    from pyccl.baryons.fedeli14_bhm.halo_profiles import _fourier_integral
+
+    with pytest.raises(ValueError, match="wavenumbers must be finite"):
+        _fourier_integral(np.array([0.0, q]), lambda x: x, 1 / 3, 1.0)
+
+
+@pytest.mark.parametrize("r_c", [1e-4, 1e-6, 1e-8])
+def test_concentrated_gas_profile(cosmo, r_c):
+    """Tests that concentrated gas transforms satisfy the analytical bound."""
+    from scipy.special import betainc, gamma, kv
+
+    beta = 1.5
+    nu = (3 * beta - 3) / 2
+
+    profile = GasHaloProfile(
+        mass_def="200m",
+        f_gas=fraction,
+        beta=beta,
+        r_c=r_c,
+    )
+
+    M = 1e14
+    a = 1.0
+    R = ccl.halos.MassDef200m.get_radius(cosmo, M, a) / a
+
+    q = np.array([0, 0.1, 100, 8192, 15000, 1e5])
+    t = q[1:] * r_c
+
+    expected = np.r_[
+        1.0,
+        2**(1 - nu) * t**nu * kv(nu, t) / gamma(nu),
+    ]
+
+    # Bound the effect of truncating the infinite density profile.
+    missing_fraction = betainc(
+        nu, 1.5, r_c**2 / (1 + r_c**2),
+    )
+
+    actual = profile.fourier(cosmo, q / R, M, a) / (M * fraction(M))
+
+    np.testing.assert_allclose(
+        actual,
+        expected,
+        rtol=0,
+        atol=2 * missing_fraction + 1e-9,
     )
