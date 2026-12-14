@@ -146,13 +146,18 @@ def test_zero_stellar_density(cosmo, hmc):
 
 
 def test_mass_fraction_shapes(cosmo, hmc):
-    """Tests that mass fractions preserve the input mass shape."""
+    """Tests that mass fractions preserve scalar and array input shapes."""
     fractions = mass_fractions(cosmo, 1.0, hmc)
 
     for fraction in fractions:
-        assert np.ndim(fraction(1e13)) == 0
-        assert fraction(np.ones(10) * 1e13).shape == (10,)
-        assert fraction(np.ones((2, 3)) * 1e13).shape == (2, 3)
+        for M in (1e13, np.float64(1e13), np.array(1e13)):
+            assert isinstance(fraction(M), np.float64)
+
+        for shape in ((1,), (10,), (2, 3)):
+            result = fraction(np.full(shape, 1e13))
+            assert isinstance(result, np.ndarray)
+            assert result.dtype == np.float64
+            assert result.shape == shape
 
 
 @pytest.mark.parametrize("a", [0.25, 0.5, 0.75, 1.0])

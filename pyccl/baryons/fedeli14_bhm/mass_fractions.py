@@ -141,8 +141,11 @@ def mass_fractions(
         """Return the stellar mass fraction."""
         return amplitude * stellar_shape(validate_mass(M))
 
-    def f_dm(M: ArrayLike) -> NDArray[np.float64]:
+    def f_dm(M: ArrayLike) -> np.float64 | NDArray[np.float64]:
         """Return the dark matter mass fraction."""
-        return np.full_like(validate_mass(M), 1 - f_b)
+        M = validate_mass(M)
+        if M.ndim == 0:
+            return np.float64(1 - f_b)
+        return np.full_like(M, 1 - f_b)
 
     return f_gas, f_star, f_dm
