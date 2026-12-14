@@ -36,7 +36,9 @@ ComponentTerms = dict[tuple[str, str], dict[str, Spectrum]]
 
 
 class _FedeliConcentration(Concentration):
-    r"""Modify a concentration relation following Fedeli (2014) (Eq. 4.2).
+    r"""Modify the dark matter concentration relation.
+
+    Following Eq. (4.2) of Fedeli (2014), the concentration is
 
     .. math::
         c_{\rm dm}(M,a) =
@@ -51,7 +53,8 @@ class _FedeliConcentration(Concentration):
         theta: Mass dependence of the concentration modification.
 
     Raises:
-        ValueError: If p0 or theta are invalid.
+        ValueError: If p0 is not positive and finite or theta
+            is not finite.
     """
 
     name = "Fedeli14"
@@ -189,8 +192,10 @@ class _BoundMatterProfile(HaloProfile):
 
 
 class BaryonHaloModel:
-    r"""Baryonic halo model following `Fedeli (2014)
-    <https://arxiv.org/abs/1401.2997>`_.
+    r"""Baryonic halo model.
+
+    The implementation follows
+    `Fedeli (2014) <https://arxiv.org/abs/1401.2997>`_.
 
     Matter is separated into dark matter, bound gas, stars and
     diffuse gas. Halo masses refer to equivalent dark matter
@@ -200,10 +205,11 @@ class BaryonHaloModel:
 
     .. math::
         P_{\rm m}(k,a) =
-        \frac{I_2^0(k,a) +
-        P_{\rm L}(k,a)
-        [I_1^1(k,a)+b_{\rm d}\bar{\rho}_{\rm d}]^2}
-        {\bar{\rho}_{\rm m}^2},
+        \frac{
+            I_2^0(k,a)
+            + P_{\rm L}(k,a)
+            [I_1^1(k,a)+b_{\rm d}\bar{\rho}_{\rm d}]^2
+        }{\bar{\rho}_{\rm m}^2},
 
     where :math:`P_{\rm L}` is the linear matter power spectrum,
     :math:`\bar{\rho}_{\rm m}` is the comoving matter density and
@@ -222,27 +228,30 @@ class BaryonHaloModel:
     is the combined bound matter Fourier profile.
 
     By default, the diffuse gas bias enforces unity matter bias
-    in the large scale limit of the two halo term,
+    in the large scale limit of the two halo term.
+    For nonzero diffuse gas density, the required bias is
 
     .. math::
         b_{\rm d}(a) =
         \frac{\bar{\rho}_{\rm m}-I_1^1(0,a)}
-        {\bar{\rho}_{\rm d}(a)},
+        {\bar{\rho}_{\rm d}(a)}.
 
-    for nonzero diffuse gas density. This is an extension of
-    Fedeli's prescription. Negative diffuse biases are not supported.
+    This is an extension of Fedeli's prescription.
+    Negative diffuse biases are not supported.
 
     The model includes massive neutrinos in the total matter
     density following the CCL halo model convention, without
     modelling neutrino clustering separately.
 
     Args:
-        hmc: Halo model calculator. Defaults to Tinker08 mass
+        hmc: :class:`~pyccl.halos.halo_model.HMCalculator` object.
+            If unspecified, uses the Tinker08 mass
             function, Tinker10 halo bias and 200m mass definition,
             with 512 mass samples between
             :math:`10^6` and :math:`10^{16}\,M_\odot`.
-        concentration: Reference dark matter only concentration.
-            Defaults to Duffy08.
+        concentration: Reference dark matter only
+            :class:`~pyccl.halos.concentration.Concentration` relation.
+            Uses Duffy08 if unspecified.
         p0: Concentration modification amplitude.
         theta: Mass dependence of the concentration modification.
         beta: Gas profile slope.
@@ -255,9 +264,10 @@ class BaryonHaloModel:
             :func:`mass_fractions`.
 
     Raises:
-        ValueError: If the concentration mass definition is
-            inconsistent or the bias or concentration parameters
-            are invalid.
+        ValueError: If the concentration mass definition differs
+            from that of the halo model calculator, p0 is not positive
+            and finite, theta is not finite, or b_d is negative or
+            nonfinite.
     """
 
     def __init__(
@@ -531,7 +541,7 @@ class BaryonHaloModel:
 
         self.hmc._get_ingredients(cosmo, a, get_bf=True)
 
-        # Reuse the Fourier profile in both halo integrals.
+        # Avoid repeated Fourier integrations for the two halo integrals.
         uk = prof.fourier(cosmo, k, self.hmc._mass, a).T
 
         i02 = self.hmc._integrate_over_mf(uk**2)
@@ -587,12 +597,15 @@ class BaryonHaloModel:
     ) -> ComponentSpectra | ComponentTerms:
         r"""Return density weighted component power spectra.
 
+        The density weighted spectra are defined as
+
         .. math::
             \widetilde{P}_{ij} =
             \frac{\bar{\rho}_i\bar{\rho}_j}
             {\bar{\rho}_{\rm m}^2}P_{ij}.
 
-        The gas component includes bound and diffuse gas.
+        The gas component :math:`\bar{\rho}_{\rm g}` includes
+        bound and diffuse gas.
         Cross spectra must be counted twice when reconstructing
         the total matter power spectrum.
 
@@ -610,7 +623,9 @@ class BaryonHaloModel:
             If ``separate_terms`` is ``True``, each pair contains
             ``1h``, ``2h``, ``diffuse``, ``diffuse_halo`` and
             ``total`` contributions. The ``2h`` term includes only
-            bound matter. Inapplicable contributions are zero.
+            bound matter. The diffuse contribution is zero except
+            for the gas auto spectrum. The diffuse halo contribution
+            is zero for pairs without a gas component.
         """
         fractions = self.mass_fractions(cosmo, a)
         densities = self._densities(cosmo, a, fractions)
@@ -623,7 +638,6 @@ class BaryonHaloModel:
         self.hmc._get_ingredients(cosmo, a, get_bf=True)
         M = self.hmc._mass
 
-        # Evaluate each component once for all auto and cross spectra.
         profiles = {
             "dark_matter": (
                 prof.f_dm * prof.prof_dm.fourier(cosmo, k, M, a).T
@@ -692,7 +706,7 @@ class BaryonHaloModel:
     ) -> Spectrum:
         r"""Return the reference dark matter only power spectrum.
 
-        The full halo mass follows an Navarro-Frenk-White profile with the
+        The full halo mass follows a Navarro-Frenk-White profile with the
         unmodified concentration relation.
 
         Args:
