@@ -296,8 +296,10 @@ def test_hod_ns_independent(real_prof):
     assert p1.ns_independent is True
 
 
+@pytest.mark.parametrize("prof_class", [
+    ccl.halos.HaloProfileHOD, ccl.halos.HaloProfileHODZacharegkas25])
 @pytest.mark.parametrize("ns_indep", [True, False])
-def test_hod_normalization(ns_indep):
+def test_hod_normalization(prof_class, ns_indep):
     # Test that the HOD normalization works as expected.
     cosmo = ccl.CosmologyVanillaLCDM(transfer_function="bbks")
     a_arr = np.linspace(0.5, 1.0, 8)
@@ -305,8 +307,8 @@ def test_hod_normalization(ns_indep):
         mass_function="Tinker10", halo_bias="Tinker10", mass_def="200c")
     cm = ccl.halos.Concentration.create_instance(
         "Duffy08", mass_def=hmc.mass_def)
-    prof = ccl.halos.HaloProfileHOD(mass_def='200c',
-                                    concentration=cm, ns_independent=ns_indep)
+    prof = prof_class(mass_def='200c',
+                      concentration=cm, ns_independent=ns_indep)
 
     norm = np.array([prof.get_normalization(cosmo, a, hmc=hmc) for a in a_arr])
 
@@ -377,6 +379,89 @@ def test_hod_2pt():
                        prof2=pgood_b, diag=False)
     assert np.allclose(F, p2pt.fourier_2pt(COSMO, [1., 2], [1e12, 5e12, 1e13],
                        1., pgood, prof2=pgood_b, diag=False))
+
+
+def _z25_prof(**kwargs):
+    c = ccl.halos.ConcentrationDuffy08(mass_def='200c')
+    return ccl.halos.HaloProfileHODZacharegkas25(
+        mass_def='200c', concentration=c, **kwargs)
+
+
+def test_hod_zacharegkas25_smoke():
+    p = _z25_prof()
+    smoke_assert_prof_real(p)
+    smoke_assert_prof_real(p, method='_fourier')
+    smoke_assert_prof_real(p, method='_fourier_variance')
+    # Every parameter can be updated and enters eq/repr/hash, which
+    # Profile2ptHOD uses to decide whether two profiles are the same.
+    new = {'log10Mstar_min': 10.9, 'log10Mstar_max': 11.5,
+           'siglog10Mstar': 0.2, 'log10M1_shmr': 11.6,
+           'log10eps_shmr': -1.7, 'alpha_shmr': -1.5, 'gamma_shmr': 0.5,
+           'delta_shmr': 4.0, 'alpha_sat': 1.2, 'kappa': 0.5, 'B_sat': 12.,
+           'beta_sat': 0.8, 'B_cut': 2., 'beta_cut': 0.2, 'fsat': 0.9,
+           'fc_0': 0.8, 'fc_p': 0.1, 'bg_0': 0.8, 'bg_p': 0.1,
+           'bmax_0': 1.2, 'bmax_p': 0.1, 'a_pivot': 0.8}
+    for n, v in new.items():
+        p = _z25_prof()
+        p.update_parameters(**{n: v})
+        assert getattr(p, n) == v
+        assert check_eq_repr_hash(p, _z25_prof(), equal=False)
+        assert check_eq_repr_hash(p, _z25_prof(**{n: v}))
+    # Parameters of the parent class that the SHMR replaces are rejected.
+    with pytest.raises(TypeError):
+        p.update_parameters(log10Mmin_0=12.)
+
+
+def test_hod_zacharegkas25_shmr():
+    p = _z25_prof()
+    # M_star(M_1) = epsilon * M_1 by construction.
+    assert np.isclose(p._log10fSHMR(p.log10M1_shmr),
+                      p.log10M1_shmr + p.log10eps_shmr, atol=1e-12, rtol=0)
+    # Reference values computed independently from Eq. 1 of Z25.
+    assert np.allclose(p._log10fSHMR(np.array([11., 12., 13., 14.])),
+                       [8.843, 10.569, 11.235, 11.706], atol=1e-3, rtol=0)
+    assert np.all(np.diff(p._log10fSHMR(np.linspace(8., 16., 256))) > 0)
+    for lms in [9.5, 10.5, 11.2]:
+        assert np.isclose(p._log10fSHMR(p._log10Mmin(lms)), lms,
+                          atol=1e-6, rtol=0)
+    # Threshold not reached by the SHMR.
+    with pytest.raises(ValueError):
+        p._log10Mmin(14.)
+
+
+def test_hod_zacharegkas25_occupations():
+    M = np.geomspace(1e10, 1e15, 64)
+    p1 = _z25_prof(log10Mstar_min=10.5)
+    p2 = _z25_prof(log10Mstar_min=11.)
+    pb = _z25_prof(log10Mstar_min=10.5, log10Mstar_max=11.)
+
+    # N_c = 1/2 at M_min, and no satellites below kappa * M_min.
+    Mmin = 10.**p1._log10Mmin(10.5)
+    assert np.isclose(p1._Nc(Mmin, 1.), 0.5, atol=1e-6, rtol=0)
+    Ns = p1._Ns(M, 1.)
+    below = M <= p1.kappa * Mmin
+    assert np.all(Ns[below] == 0)
+    assert np.all(np.diff(Ns[~below]) > 0)
+
+    # A stellar-mass bin is the difference of two thresholds.
+    for N in ['_Nc', '_Ns']:
+        assert np.allclose(getattr(pb, N)(M, 1.),
+                           getattr(p1, N)(M, 1.) - getattr(p2, N)(M, 1.),
+                           atol=1e-12, rtol=1e-10)
+
+    # The upper threshold must be larger than the lower one.
+    with pytest.raises(ValueError):
+        _z25_prof(log10Mstar_min=11., log10Mstar_max=10.5)
+    with pytest.raises(ValueError):
+        pb.update_parameters(log10Mstar_max=10.)
+    # np.inf turns a bin into a threshold sample, identical to one built
+    # with the default log10Mstar_max.
+    pb.update_parameters(log10Mstar_max=np.inf)
+    assert check_eq_repr_hash(pb, p1)
+
+    # f_sat scales the satellites.
+    p1.update_parameters(fsat=0.5)
+    assert np.allclose(p1._Ns(M, 1.), 0.5 * Ns, atol=0, rtol=1e-12)
 
 
 def test_2pt_rcorr_smoke():
