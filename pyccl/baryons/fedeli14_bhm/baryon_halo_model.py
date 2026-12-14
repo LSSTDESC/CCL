@@ -239,9 +239,10 @@ class BaryonHaloModel:
     This is an extension of Fedeli's prescription.
     Negative diffuse biases are not supported.
 
-    The model includes massive neutrinos in the total matter
-    density following the CCL halo model convention, without
-    modelling neutrino clustering separately.
+    The model follows the total matter density normalization of
+    :class:`~pyccl.halos.halo_model.HMCalculator`,
+    including massive neutrinos in :math:`\Omega_{\rm m}`
+    without modelling their clustering separately.
 
     Args:
         hmc: :class:`~pyccl.halos.halo_model.HMCalculator` object.
