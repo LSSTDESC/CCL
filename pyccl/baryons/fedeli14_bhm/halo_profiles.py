@@ -4,6 +4,8 @@
 
 from typing import Callable
 
+from functools import lru_cache
+
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 from scipy.integrate import quad
@@ -14,6 +16,21 @@ from pyccl.halos.massdef import MassDef
 from pyccl.halos.profiles import HaloProfile
 from pyccl.baryons.fedeli14_bhm.mass_fractions import MassFraction
 from pyccl.baryons.fedeli14_bhm._validation import _validate_scalar
+
+
+@lru_cache(maxsize=7)
+def _quadrature_rule(
+    n: int,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Return cached Gauss-Legendre nodes and weights on [0, 1]."""
+    x, w = roots_legendre(n)
+    x = (x + 1) / 2
+    w = w / 2
+
+    x.setflags(write=False)
+    w.setflags(write=False)
+
+    return x, w
 
 
 def _adaptive_fourier_integral(
@@ -153,9 +170,8 @@ def _fourier_integral(
     for n in (64, 128, 256, 512, 1024, 2048, 4096):
         if pending.size == 0:
             break
-        x, w = roots_legendre(n)
-        x = (x + 1) / 2
-        weights = w * x * amplitude(x) / (2 * norm)
+        x, w = _quadrature_rule(n)
+        weights = w * x * amplitude(x) / norm
 
         # Verify the analytical normalization before integration.
         if not np.isclose(

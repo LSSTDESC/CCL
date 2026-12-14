@@ -637,3 +637,24 @@ def test_concentrated_gas_profile(cosmo, r_c):
         rtol=0,
         atol=2 * missing_fraction + 1e-9,
     )
+
+
+@pytest.mark.parametrize("n", [64, 128, 256, 512, 1024, 2048, 4096])
+def test_quadrature_rule(n):
+    """Tests that cached quadrature rules preserve nodes and weights."""
+    from scipy.special import roots_legendre
+    from pyccl.baryons.fedeli14_bhm.halo_profiles import _quadrature_rule
+
+    x, w = _quadrature_rule(n)
+    nodes, weights = roots_legendre(n)
+
+    np.testing.assert_array_equal(x, (nodes + 1) / 2)
+    np.testing.assert_array_equal(w, weights / 2)
+
+    assert not x.flags.writeable
+    assert not w.flags.writeable
+
+    cached_x, cached_w = _quadrature_rule(n)
+
+    assert cached_x is x
+    assert cached_w is w
