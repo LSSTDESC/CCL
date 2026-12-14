@@ -1,7 +1,8 @@
 # Unreleased
 
 ## Python library
-- Added `BaryonsFedeli14`, a baryonic halo model based on Fedeli (2014),
+- Added `pyccl.baryons.fedeli14.BaryonsFedeli14`, a baryonic halo model
+  based on [Fedeli (2014)](https://arxiv.org/abs/1401.2997),
   including dark matter, gas and stellar components, diffuse gas,
   and configurable numerical precision settings.
 - Added `BaryonsSPK`, a new optional `pyspk>=2.0.1`-backed baryonic suppression
