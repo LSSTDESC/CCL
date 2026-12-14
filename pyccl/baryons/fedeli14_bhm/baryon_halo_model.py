@@ -676,7 +676,7 @@ class BaryonHaloModel:
     ) -> Spectrum:
         r"""Return the reference dark matter only power spectrum.
 
-        The full halo mass follows an NFW profile with the
+        The full halo mass follows an Navarro-Frenk-White profile with the
         unmodified concentration relation.
 
         Args:
