@@ -73,7 +73,7 @@ class _FedeliConcentration(Concentration):
                 f"p0 must be positive and finite but has value {p0}."
             )
         if not np.isfinite(theta):
-            raise ValueError("theta must be finite.")
+            raise ValueError(f"theta must be finite. Got {theta}.")
 
         self.concentration = concentration
         self.p0 = p0
@@ -294,12 +294,17 @@ class BaryonHaloModel:
             )
 
         if concentration.mass_def != self.mass_def:
-            raise ValueError("Inconsistent concentration mass definition.")
+            raise ValueError(
+                "Inconsistent concentration mass definition: "
+                f"{concentration.mass_def} != {self.mass_def}."
+            )
 
         if b_d is not None and (
             not np.isfinite(b_d) or b_d < 0
         ):
-            raise ValueError("b_d must be non-negative and finite.")
+            raise ValueError(
+                f"b_d must be non-negative and finite. Got {b_d}."
+            )
 
         self.b_d = b_d
         self.beta = beta
@@ -368,7 +373,10 @@ class BaryonHaloModel:
         rho_gas_diffuse = rho_gas - rho_gas_bound
 
         if rho_gas_diffuse < -1e-12 * rho_m:
-            raise ValueError("Bound gas exceeds the total gas density.")
+            raise ValueError(
+                "Bound gas exceeds the total gas density: "
+                f"{rho_gas_bound} > {rho_gas}."
+            )
 
         rho_gas_diffuse = max(rho_gas_diffuse, 0.0)
 
@@ -467,7 +475,8 @@ class BaryonHaloModel:
 
         if not np.isfinite(b_d) or b_d < 0:
             raise ValueError(
-                "Derived diffuse gas bias must be non-negative and finite."
+                "Derived diffuse gas bias must be non-negative and finite. "
+                f"Got {b_d}."
             )
 
         return b_d
