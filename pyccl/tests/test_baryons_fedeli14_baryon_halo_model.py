@@ -210,8 +210,8 @@ def test_dmo_normalization(cosmo, a):
 
 @pytest.mark.parametrize("a", [0.25, 0.5, 0.75, 1.0])
 def test_baryon_free_limit(a):
-    """Tests that the baryon free model recovers the DMO spectrum."""
-    # BBKS supports zero baryon density.
+    """Tests that zero baryons recover the dark matter only spectrum."""
+    # The Bardeen et al. (1986) transfer function supports zero baryons.
     cosmo = ccl.Cosmology(
         Omega_c=0.3,
         Omega_b=0.0,
@@ -578,9 +578,7 @@ def test_prescribed_diffuse_bias(cosmo):
 
 def test_custom_concentration(cosmo):
     """Tests that a custom reference concentration is retained."""
-    from pyccl.halos import ConcentrationDuffy08
-
-    concentration = ConcentrationDuffy08(mass_def="200m")
+    concentration = ccl.halos.ConcentrationDuffy08(mass_def="200m")
     model = BaryonHaloModel(concentration=concentration)
 
     M = np.geomspace(1e10, 1e15, 10)
@@ -596,9 +594,7 @@ def test_custom_concentration(cosmo):
 
 def test_inconsistent_concentration_mass_definition():
     """Tests that incompatible concentration mass definitions are rejected."""
-    from pyccl.halos import ConcentrationDuffy08
-
-    concentration = ConcentrationDuffy08(mass_def="200c")
+    concentration = ccl.halos.ConcentrationDuffy08(mass_def="200c")
 
     with pytest.raises(ValueError, match="Inconsistent concentration"):
         BaryonHaloModel(concentration=concentration)
