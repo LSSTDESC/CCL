@@ -1,8 +1,12 @@
+__all__ = (
+    "resp_Pmm_hresponse",
+    "resp_Pgm_darkemu",
+    "resp_Pgg_darkemu",
+)
+
 import numpy as np
 
 from . import cosmology
-
-from dark_emulator import darkemu
 from scipy import integrate
 from . import halos, lib, check
 
@@ -201,6 +205,8 @@ def resp_Pgm_darkemu(
     pk2dlin = cosmo.get_linear_power("delta_matter:delta_matter")
 
     # initialize dark emulator class
+    from dark_emulator import darkemu
+
     emu = darkemu.de_interface.base_class()
 
     # set h-modified cosmology to take finite differencing
@@ -467,6 +473,8 @@ def resp_Pgg_darkemu(
     pk2dlin = cosmo.get_linear_power("delta_matter:delta_matter")
 
     # initialize dark emulator class
+    from dark_emulator import darkemu
+
     emu = darkemu.de_interface.base_class()
 
     na = len(a_arr)
@@ -759,6 +767,8 @@ def _darkemu_set_cosmology(emu, cosmo):
     cparam = np.array(
         [omega_b, omega_c, Omega_L, np.log(10**10 * A_s), n_s, -1.0]
     )
+    from dark_emulator import darkemu
+
     if darkemu.cosmo_util.test_cosm_range(cparam):
         raise ValueError(
             ("cosmological parameter out of supported range of DarkEmulator")
@@ -794,6 +804,8 @@ def _darkemu_set_cosmology_forAsresp(emu, cosmo, deltalnAs):
             -1.0,
         ]
     )
+    from dark_emulator import darkemu
+
     if darkemu.cosmo_util.test_cosm_range(cparam):
         raise ValueError(
             ("cosmological parameter out of supported range of DarkEmulator")
