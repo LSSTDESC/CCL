@@ -30,9 +30,8 @@ ComponentTerms = dict[tuple[str, str], dict[str, Spectrum]]
 
 
 class _FedeliConcentration(Concentration):
-    r"""Modify a concentration relation following `Fedeli (2014)
-    <https://arxiv.org/abs/1401.2997>`_ (Eq. 4.2).
     r"""Modify a concentration relation following Fedeli (2014) (Eq. 4.2).
+
     .. math::
         c_{\rm dm}(M,a) =
         p_0 \left(\frac{M}{M_0}\right)^\theta
