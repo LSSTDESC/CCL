@@ -554,3 +554,133 @@ def test_grid_integer_update():
     assert baryons == expected
     assert repr(baryons) == repr(expected)
     assert hash(baryons) == hash(expected)
+
+
+@pytest.mark.parametrize("offset", [-1e-9, -1e-12, 1e-12, 1e-9])
+def test_near_coincident_interior_knots(cosmo, offset):
+    """Tests that nearly coincident interior knots remain stable."""
+    a = np.linspace(0.1, 1.0, 91)
+    lk = np.linspace(np.log(1e-4), np.log(100), 64)
+
+    pk = ccl.Pk2D(
+        a_arr=a,
+        lk_arr=lk,
+        pk_arr=np.ones((a.size, lk.size)),
+        is_logp=False,
+    )
+
+    reference = ccl.BaryonsFedeli14(
+        a_off=0.2,
+        a_on=0.5,
+        n_k=None,
+        n_a=10,
+    )
+
+    model = ccl.BaryonsFedeli14(
+        a_off=0.2 + offset,
+        a_on=0.5 + offset,
+        n_k=None,
+        n_a=10,
+    )
+
+    expected = reference.include_baryonic_effects(
+        cosmo, pk,
+    ).get_spline_arrays()[2]
+
+    actual = model.include_baryonic_effects(
+        cosmo, pk,
+    ).get_spline_arrays()[2]
+
+    np.testing.assert_allclose(
+        actual, expected, rtol=1e-7, atol=0,
+    )
+
+
+@pytest.mark.parametrize("exact,perturbed", [
+    ((0.1, 0.5), (0.1 + 1e-12, 0.5)),
+    ((0.2, 1.0), (0.2, 1.0 - 1e-12)),
+])
+def test_near_coincident_endpoint_knots(cosmo, exact, perturbed):
+    """Tests that nearly coincident endpoint knots remain stable."""
+    a = np.linspace(0.1, 1.0, 91)
+    lk = np.linspace(np.log(1e-4), np.log(100), 64)
+
+    pk = ccl.Pk2D(
+        a_arr=a,
+        lk_arr=lk,
+        pk_arr=np.ones((a.size, lk.size)),
+        is_logp=False,
+    )
+
+    reference = ccl.BaryonsFedeli14(
+        a_off=exact[0],
+        a_on=exact[1],
+        n_k=None,
+        n_a=10,
+    )
+
+    model = ccl.BaryonsFedeli14(
+        a_off=perturbed[0],
+        a_on=perturbed[1],
+        n_k=None,
+        n_a=10,
+    )
+
+    expected = reference.include_baryonic_effects(
+        cosmo, pk,
+    ).get_spline_arrays()[2]
+
+    actual = model.include_baryonic_effects(
+        cosmo, pk,
+    ).get_spline_arrays()[2]
+
+    np.testing.assert_allclose(
+        actual, expected, rtol=1e-8, atol=0,
+    )
+
+
+@pytest.mark.parametrize("width", [1e-2, 1e-6, 1e-12])
+@pytest.mark.parametrize("n_k", [None, 128])
+def test_narrow_transition_fallback(cosmo, width, n_k):
+    """Tests that narrow transitions retain the original scale grid."""
+    a = np.linspace(0.1, 1.0, 91)
+    lk = np.linspace(np.log(1e-4), np.log(100), 256)
+
+    pk = ccl.Pk2D(
+        a_arr=a,
+        lk_arr=lk,
+        pk_arr=np.ones((a.size, lk.size)),
+        is_logp=False,
+    )
+
+    reference = ccl.BaryonsFedeli14(
+        a_off=0.35,
+        a_on=0.35 + width,
+        n_k=n_k,
+        n_a=None,
+    )
+
+    model = ccl.BaryonsFedeli14(
+        a_off=0.35,
+        a_on=0.35 + width,
+        n_k=n_k,
+        n_a=10,
+    )
+
+    expected = reference.include_baryonic_effects(
+        cosmo, pk,
+    ).get_spline_arrays()[2]
+
+    a_out, lk_out, actual = model.include_baryonic_effects(
+        cosmo, pk,
+    ).get_spline_arrays()
+
+    np.testing.assert_array_equal(a_out, a)
+    np.testing.assert_array_equal(lk_out, lk)
+
+    assert np.all(np.isfinite(actual))
+    assert np.all(actual > 0)
+
+    np.testing.assert_allclose(
+        actual, expected, rtol=1e-12, atol=0,
+    )

@@ -79,7 +79,9 @@ class BaryonsFedeli14(Baryons):
             If ``None``, retain the original power spectrum grid.
         n_a: Number of scale factor samples before including
             transition boundaries. If ``None``, retain the
-            original scale factor grid.
+            original scale factor grid. The original grid is also
+            retained if the transition is narrower than the reduced
+            grid spacing or the reduced grid offers no size reduction.
 
     See :class:`BaryonHaloModel` and :func:`mass_fractions`
     for the underlying model defaults.
@@ -304,13 +306,30 @@ class BaryonsFedeli14(Baryons):
             )
 
             if self.a_off is not None:
-                boundaries = [
-                    ai for ai in (self.a_off, self.a_on)
-                    if a_arr[0] < ai < a_arr[-1]
-                ]
-                a_sample = np.unique(
-                    np.concatenate([a_sample, boundaries])
-                )
+                spacing = a_sample[1] - a_sample[0]
+                tolerance = 1e-8
+
+                if self.a_on - self.a_off < spacing:
+                    # Retain the original grid for narrow transitions.
+                    a_sample = a_arr
+                else:
+                    boundaries = [
+                        ai for ai in (self.a_off, self.a_on)
+                        if a_arr[0] + tolerance < ai
+                        < a_arr[-1] - tolerance
+                    ]
+
+                    # Avoid nearly coincident spline knots.
+                    interior = a_sample[1:-1]
+                    for boundary in boundaries:
+                        interior = interior[
+                            np.abs(interior - boundary) > tolerance
+                        ]
+
+                    a_sample = np.unique(np.concatenate([
+                        a_sample[:1], interior, boundaries,
+                        a_sample[-1:],
+                    ]))
 
             if a_sample.size >= a_arr.size:
                 a_sample = a_arr
