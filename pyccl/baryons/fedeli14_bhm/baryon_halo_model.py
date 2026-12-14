@@ -329,7 +329,7 @@ class BaryonHaloModel:
         r"""Return the component mass fraction functions.
 
         Args:
-            cosmo: Cosmology object.
+            cosmo: :class:`~pyccl.cosmology.Cosmology` object.
             a: Cosmic scale factor of the FLRW metric.
 
         Returns:
@@ -387,7 +387,7 @@ class BaryonHaloModel:
         r"""Return the comoving component densities.
 
         Args:
-            cosmo: Cosmology object.
+            cosmo: :class:`~pyccl.cosmology.Cosmology` object.
             a: Cosmic scale factor of the FLRW metric.
 
         Returns:
@@ -433,7 +433,7 @@ class BaryonHaloModel:
         """Return the combined bound matter profile.
 
         Args:
-            cosmo: Cosmology object.
+            cosmo: :class:`~pyccl.cosmology.Cosmology` object.
             a: Cosmic scale factor of the FLRW metric.
 
         Returns:
@@ -478,7 +478,7 @@ class BaryonHaloModel:
         """Return the prescribed or derived diffuse gas bias.
 
         Args:
-            cosmo: Cosmology object.
+            cosmo: :class:`~pyccl.cosmology.Cosmology` object.
             a: Cosmic scale factor of the FLRW metric.
 
         Returns:
@@ -503,7 +503,7 @@ class BaryonHaloModel:
         r"""Return the total baryonic matter power spectrum.
 
         Args:
-            cosmo: Cosmology object.
+            cosmo: :class:`~pyccl.cosmology.Cosmology` object.
             k: Positive comoving wavenumbers
                 in units of :math:`\mathrm{Mpc}^{-1}`.
             a: Cosmic scale factor of the FLRW metric.
@@ -588,7 +588,7 @@ class BaryonHaloModel:
         the total matter power spectrum.
 
         Args:
-            cosmo: Cosmology object.
+            cosmo: :class:`~pyccl.cosmology.Cosmology` object.
             k: Positive comoving wavenumbers in
                 :math:`\mathrm{Mpc}^{-1}`.
             a: Cosmic scale factor of the FLRW metric.
@@ -687,7 +687,7 @@ class BaryonHaloModel:
         unmodified concentration relation.
 
         Args:
-            cosmo: Cosmology object.
+            cosmo: :class:`~pyccl.cosmology.Cosmology` object.
             k: Positive comoving wavenumbers in
                 :math:`\mathrm{Mpc}^{-1}`.
             a: Cosmic scale factor of the FLRW metric.
@@ -709,7 +709,7 @@ class BaryonHaloModel:
         r"""Return the ratio of baryonic to dark matter only power.
 
         Args:
-            cosmo: Cosmology object.
+            cosmo: :class:`~pyccl.cosmology.Cosmology` object.
             k: Positive comoving wavenumbers in
                 :math:`\mathrm{Mpc}^{-1}`.
             a: Cosmic scale factor of the FLRW metric.
