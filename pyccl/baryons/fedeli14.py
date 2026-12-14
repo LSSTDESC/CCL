@@ -161,7 +161,10 @@ class BaryonsFedeli14(Baryons):
                 or not isinstance(value, Integral)
                 or value < 4
             ):
-                raise ValueError(f"{name} must be None or an integer >= 4.")
+                raise ValueError(
+                    f"{name} must be None or an integer >= 4. "
+                    f"Got {value}."
+                )
 
         self.n_k = n_k
         self.n_a = n_a
