@@ -173,6 +173,7 @@ class BaryonsFedeli14(Baryons):
 
     def _make_model(self) -> BaryonHaloModel:
         """Construct the underlying baryonic halo model."""
+        # Defer the import to avoid circular dependencies.
         from pyccl.baryons.fedeli14_bhm.baryon_halo_model import (
             BaryonHaloModel,
         )
