@@ -658,3 +658,23 @@ def test_quadrature_rule(n):
 
     assert cached_x is x
     assert cached_w is w
+
+
+@pytest.mark.parametrize("result, message", [
+    ((0.0, 0.0, {}, "Integration failed"), "integration failed"),
+    ((np.nan, 0.0, {}), "did not converge"),
+    ((0.0, np.nan, {}), "did not converge"),
+    ((0.0, 1.0, {}), "did not converge"),
+])
+def test_adaptive_fourier_failure(monkeypatch, result, message):
+    """Tests that adaptive Fourier integration failures are rejected."""
+    from pyccl.baryons.fedeli14_bhm import halo_profiles
+
+    monkeypatch.setattr(
+        halo_profiles, "quad", lambda *args, **kwargs: result,
+    )
+
+    with pytest.raises(RuntimeError, match=message):
+        halo_profiles._adaptive_fourier_integral(
+            10000.0, lambda x: x, 1 / 3, 1.0,
+        )
