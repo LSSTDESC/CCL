@@ -12,6 +12,7 @@ from pyccl.cosmology import Cosmology
 from pyccl.halos.massdef import MassDef
 from pyccl.halos.profiles import HaloProfile
 from pyccl.baryons.fedeli14_bhm.mass_fractions import MassFraction
+from pyccl.baryons.fedeli14_bhm._validation import _validate_scalar
 
 
 def _fourier_integral(
@@ -124,7 +125,8 @@ class GasHaloProfile(HaloProfile):
 
     Raises:
         TypeError: If the mass fraction is not callable.
-        ValueError: If profile parameters are not positive and finite.
+        ValueError: If profile parameters are not positive,
+            finite real scalars.
     """
 
     __repr_attrs__ = __eq_attrs__ = (
@@ -142,10 +144,16 @@ class GasHaloProfile(HaloProfile):
         """Initialize the gas density profile."""
         if not callable(f_gas):
             raise TypeError("f_gas must be callable.")
-        if not np.isfinite(beta) or beta <= 0:
-            raise ValueError("beta must be positive and finite.")
-        if not np.isfinite(r_c) or r_c <= 0:
-            raise ValueError("r_c must be positive and finite.")
+        beta = _validate_scalar(beta, "beta")
+        if beta <= 0:
+            raise ValueError(
+                f"beta must be positive. Got {beta}."
+            )
+        r_c = _validate_scalar(r_c, "r_c")
+        if r_c <= 0:
+            raise ValueError(
+                f"r_c must be positive. Got {r_c}."
+            )
 
         self.f_gas = f_gas
         self.beta = beta
@@ -252,7 +260,8 @@ class StellarHaloProfile(HaloProfile):
 
     Raises:
         TypeError: If the mass fraction is not callable.
-        ValueError: If profile parameters are not positive and finite.
+        ValueError: If profile parameters are not positive,
+            finite real scalars.
     """
 
     __repr_attrs__ = __eq_attrs__ = (
@@ -270,10 +279,16 @@ class StellarHaloProfile(HaloProfile):
         """Initialize the stellar density profile."""
         if not callable(f_star):
             raise TypeError("f_star must be callable.")
-        if not np.isfinite(r_t) or r_t <= 0:
-            raise ValueError("r_t must be positive and finite.")
-        if not np.isfinite(alpha) or alpha <= 0:
-            raise ValueError("alpha must be positive and finite.")
+        r_t = _validate_scalar(r_t, "r_t")
+        if r_t <= 0:
+            raise ValueError(
+                f"r_t must be positive. Got {r_t}."
+            )
+        alpha = _validate_scalar(alpha, "alpha")
+        if alpha <= 0:
+            raise ValueError(
+                f"alpha must be positive. Got {alpha}."
+            )
 
         self.f_star = f_star
         self.r_t = r_t

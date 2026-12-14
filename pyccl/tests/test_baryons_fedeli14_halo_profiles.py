@@ -265,7 +265,11 @@ def test_zero_fraction_fourier(cosmo, cls, name):
     (StellarHaloProfile, {"f_star": fraction}, "alpha"),
     (StellarHaloProfile, {"f_star": fraction}, "r_t"),
 ])
-@pytest.mark.parametrize("value", [0, -1, np.nan, np.inf])
+@pytest.mark.parametrize("value", [
+    0, -1, np.nan, np.inf, -np.inf,
+    [1.0], np.array([1.0]), np.array([[1.0]]),
+    1 + 0j, 1 + 2j, None, "invalid",
+])
 def test_invalid_profile_parameter(cls, kwargs, parameter, value):
     """Tests that invalid profile parameters are rejected."""
     with pytest.raises(ValueError, match=parameter):
@@ -424,3 +428,31 @@ def test_invalid_fourier_normalization(norm):
 
     with pytest.raises(RuntimeError, match="Invalid Fedeli profile"):
         _fourier_integral(np.array([0.0, 1.0]), lambda x: x**2, norm)
+
+
+@pytest.mark.parametrize("cls, kwargs, parameter", [
+    (GasHaloProfile, {"f_gas": fraction}, "beta"),
+    (GasHaloProfile, {"f_gas": fraction}, "r_c"),
+    (StellarHaloProfile, {"f_star": fraction}, "alpha"),
+    (StellarHaloProfile, {"f_star": fraction}, "r_t"),
+])
+@pytest.mark.parametrize("scalar_type", [
+    float, np.float64, np.int64, np.array,
+])
+def test_profile_scalar_parameter(cls, kwargs, parameter, scalar_type):
+    """Tests that equivalent scalar parameters give equivalent profiles."""
+    reference = cls(
+        mass_def="200m",
+        **kwargs,
+        **{parameter: 1.0},
+    )
+    converted = cls(
+        mass_def="200m",
+        **kwargs,
+        **{parameter: scalar_type(1)},
+    )
+
+    assert type(getattr(converted, parameter)) is float
+    assert converted == reference
+    assert hash(converted) == hash(reference)
+    assert repr(converted) == repr(reference)
