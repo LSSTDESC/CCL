@@ -63,7 +63,7 @@ class _FedeliConcentration(Concentration):
     ) -> None:
         """Initialize the modified concentration relation."""
         if not np.isfinite(p0) or p0 <= 0:
-            raise ValueError("p0 must be positive and finite.")
+            raise ValueError(f"p0 must be positive and finite but has value {p0}.")
         if not np.isfinite(theta):
             raise ValueError("theta must be finite.")
 
