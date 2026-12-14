@@ -1,4 +1,6 @@
-"""Baryonic corrections following Fedeli (2014)."""
+"""Baryonic corrections following `Fedeli (2014)
+<https://arxiv.org/abs/1401.2997>`_.
+"""
 
 from __future__ import annotations
 
@@ -22,7 +24,9 @@ if TYPE_CHECKING:
 
 
 class BaryonsFedeli14(Baryons):
-    r"""Baryonic correction following `Fedeli (2014)
+    r"""Baryonic correction following Fedeli (2014).
+
+    The implementation follows `Fedeli (2014)
     <https://arxiv.org/abs/1401.2997>`_.
 
     The correction is the ratio of baryonic to dark matter only
@@ -43,12 +47,11 @@ class BaryonsFedeli14(Baryons):
     without modelling their clustering separately.
 
     Args:
-        hmc: Halo model calculator. Defaults to Tinker08 mass
-            function, Tinker10 halo bias and 200m mass definition,
-            with 512 mass samples between
-            :math:`10^6` and :math:`10^{16}\,M_\odot`.
-        concentration: Reference dark matter only concentration.
-            Defaults to Duffy08.
+        hmc: :class:`~pyccl.halos.halo_model.HMCalculator` object.
+            If unspecified, uses the underlying halo model default.
+        concentration: Reference dark matter only
+            :class:`~pyccl.halos.concentration.Concentration` relation.
+            If unspecified, uses the underlying halo model default.
         p0: Concentration modification amplitude.
         theta: Mass dependence of the concentration modification.
         beta: Gas profile slope.
@@ -59,15 +62,15 @@ class BaryonsFedeli14(Baryons):
             scale two halo matter bias.
         rho_star: Comoving stellar density in
             :math:`M_\odot\,\mathrm{Mpc}^{-3}`, or a function of
-            scale factor. Defaults to
-            :math:`7\times10^8 h^2 M_\odot\,\mathrm{Mpc}^{-3}`.
-            This constant density is illustrative and unsuitable
+            scale factor returning the density in the same units.
+            If unspecified, uses the mass fraction model default.
+            The default constant density is illustrative and unsuitable
             for extrapolation to high redshift.
         m0_star: Stellar pivot mass in :math:`M_\odot`.
-            Defaults to :math:`5\times10^{12}h^{-1}M_\odot`.
+            If unspecified, uses the mass fraction model default.
         sigma_star: Stellar fraction width in logarithmic mass.
         m0_gas: Minimum bound gas halo mass in :math:`M_\odot`.
-            Defaults to :math:`10^{12}h^{-1}M_\odot`.
+            If unspecified, uses the mass fraction model default.
         sigma_gas: Gas fraction width in logarithmic mass.
         a_off: Scale factor below which the correction is unity.
         a_on: Scale factor above which the full correction applies.
@@ -78,13 +81,18 @@ class BaryonsFedeli14(Baryons):
             transition boundaries. If ``None``, retain the
             original scale factor grid.
 
+    See :class:`BaryonHaloModel` and :func:`mass_fractions`
+    for the underlying model defaults.
+
     Reducing the sampling resolution may affect interpolation
     accuracy. The corrected power spectrum may also deviate
     slightly from unity correction between high redshift grid nodes.
 
     Raises:
-        ValueError: If model parameters, transition limits or
-            sampling resolutions are invalid.
+        ValueError: If the underlying halo model parameters are invalid,
+            only one transition limit is specified, the transition limits
+            do not satisfy ``0 < a_off < a_on <= 1``, or either sampling
+            resolution is neither ``None`` nor an integer of at least four.
     """
 
     name = "Fedeli14"
@@ -194,17 +202,18 @@ class BaryonsFedeli14(Baryons):
         r"""Return the baryonic correction factor.
 
         Args:
-            cosmo: Cosmology object.
+            cosmo: :class:`~pyccl.cosmology.Cosmology` object.
             k: Positive comoving wavenumbers in
                 :math:`\mathrm{Mpc}^{-1}`.
-            a: Positive scale factors.
+            a: Positive cosmic scale factors of the FLRW metric.
 
         Returns:
             Dimensionless correction with shape ``(n_a, n_k)``.
             Axes corresponding to scalar inputs are removed.
 
         Raises:
-            ValueError: If wavenumbers or scale factors are invalid.
+            ValueError: If wavenumbers or scale factors are not
+                positive and finite.
         """
         a_use = np.atleast_1d(a)
         k_use = np.atleast_1d(k)
@@ -249,7 +258,7 @@ class BaryonsFedeli14(Baryons):
         Unspecified parameters retain their current values.
 
         Args:
-            **kwargs: Model parameters to update.
+            **kwargs: Model parameter names and their new values.
 
         Raises:
             TypeError: If an unknown parameter is supplied.
