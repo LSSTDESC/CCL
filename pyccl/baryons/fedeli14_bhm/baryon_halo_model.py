@@ -58,7 +58,7 @@ class _FedeliConcentration(Concentration):
             is not finite.
     """
 
-    name = "Fedeli14"
+    name = "_Fedeli14"
 
     __repr_attrs__ = __eq_attrs__ = (
         "mass_def", "concentration", "p0", "theta",

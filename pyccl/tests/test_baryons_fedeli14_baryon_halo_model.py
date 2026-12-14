@@ -868,3 +868,16 @@ def test_model_parameter_scalar_types():
         assert value == params[name]
 
     assert model.mass_fraction_kwargs is not params
+
+
+def test_private_concentration_name():
+    """Tests that the Fedeli concentration uses a private model name."""
+    from pyccl.halos.concentration import Concentration
+    from pyccl.baryons.fedeli14_bhm.baryon_halo_model import (
+        _FedeliConcentration,
+    )
+
+    with pytest.raises(KeyError, match="Invalid model Fedeli14"):
+        Concentration.from_name("Fedeli14")
+
+    assert Concentration.from_name("_Fedeli14") is _FedeliConcentration
