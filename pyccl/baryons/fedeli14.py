@@ -10,15 +10,15 @@ from typing import TYPE_CHECKING, Callable
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from .. import Pk2D
-from .baryons_base import Baryons
+from pyccl import Pk2D
+from pyccl.baryons.baryons_base import Baryons
 
 
 if TYPE_CHECKING:
-    from ..cosmology import Cosmology
-    from ..halos import HMCalculator
-    from ..halos.concentration import Concentration
-    from .fedeli14_bhm.baryon_halo_model import BaryonHaloModel
+    from pyccl.cosmology import Cosmology
+    from pyccl.halos import HMCalculator
+    from pyccl.halos.concentration import Concentration
+    from pyccl.baryons.fedeli14_bhm.baryon_halo_model import BaryonHaloModel
 
 
 class BaryonsFedeli14(Baryons):
@@ -162,7 +162,9 @@ class BaryonsFedeli14(Baryons):
 
     def _make_model(self) -> BaryonHaloModel:
         """Construct the underlying baryonic halo model."""
-        from .fedeli14_bhm.baryon_halo_model import BaryonHaloModel
+        from pyccl.baryons.fedeli14_bhm.baryon_halo_model import (
+            BaryonHaloModel,
+        )
 
         return BaryonHaloModel(
             hmc=self.hmc,

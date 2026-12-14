@@ -4,4 +4,4 @@ from .baccoemu_baryons import *
 from .vandaalen19 import *
 from .spk import *
 
-from .fedeli14 import *
+from pyccl.baryons.fedeli14 import *
