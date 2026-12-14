@@ -1,4 +1,4 @@
-"""Baryonic halo model following Fedeli (2014)."""
+"""Baryonic halo model following `Fedeli (2014) <https://arxiv.org/abs/1401.2997>`_."""
 
 from typing import Callable, Literal, overload
 
