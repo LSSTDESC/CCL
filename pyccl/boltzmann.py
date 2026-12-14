@@ -4,7 +4,7 @@ import numpy as np
 
 try:
     import isitgr  # noqa: F401
-except ModuleNotFoundError:
+except (ImportError, OSError):
     pass  # prevent nans from isitgr
 
 from . import CCLError, Pk2D, check, lib, sigma8
@@ -34,6 +34,10 @@ def get_camb_pk_lin(cosmo, *, nonlin=False):
         extra_camb_params = cosmo["extra_parameters"]["camb"]
     except (KeyError, TypeError):
         pass
+
+    # CAMB 2.x defaults to AccuracyTarget=1. Use legacy default for behavior
+    # closer to CAMB 1.x unless explicitly overridden.
+    camb.config.AccuracyTarget = extra_camb_params.get("AccuracyTarget", 0)
 
     # z sampling from CCL parameters
     na = lib.get_pk_spline_na(cosmo.cosmo)
@@ -139,7 +143,10 @@ def get_camb_pk_lin(cosmo, *, nonlin=False):
         wa=cosmo['wa']
     )
 
-    cp.set_for_lmax(extra_camb_params.get("lmax", 5000))
+    # Setting lens_potential_accuracy to 0 to match CAMB v1 behavior
+    cp.set_for_lmax(
+        extra_camb_params.get("lmax", 5000),
+        lens_potential_accuracy=0)
     cp.InitPower.set_params(
         As=A_s_fid,
         ns=cosmo['n_s'])
@@ -271,13 +278,13 @@ def get_isitgr_pk_lin(cosmo):
     cp.ombh2 = cosmo['Omega_b'] * h2
     cp.omch2 = cosmo['Omega_c'] * h2
     cp.omk = cosmo['Omega_k']
-    cp.GR = 1  # means GR modified!
+    cp.GR = 0  # 0 means GR modified!
     cp.ISiTGR_muSigma = True
     cp.mu0 = cosmo.mg_parametrization.mu_0
     cp.Sigma0 = cosmo.mg_parametrization.sigma_0
     cp.c1 = cosmo.mg_parametrization.c1_mg
     cp.c2 = cosmo.mg_parametrization.c2_mg
-    cp.Lambda = cosmo.mg_parametrization.lambda_mg
+    cp.lambda_k = cosmo.mg_parametrization.lambda_mg
 
     # "constants"
     cp.TCMB = cosmo['T_CMB']

@@ -12,17 +12,43 @@ for the changes to be visible system-wide. Note, if you change the CCL ``C``
 code, you will need to force CCL to recompile the code (and copy the resulting
 ``.so`` into the ``Python`` package) by rerunning the command below.
 
-To install CCL using a ``pip`` developer installation, you can execute
+To install CCL using a ``pip`` developer installation, it is recommended to use
+a Conda environment to manage dependencies (matching the CI environment). Make
+sure that your ``PYTHONPATH`` environment variable is not set, then run:
 
 .. code-block:: bash
 
-   $ pip install --no-deps -e .
+   $ git clone https://github.com/LSSTDESC/CCL.git
+   $ cd CCL
 
-from the top-level directory in the repository. You will need ``CMake`` in
-order to install CCL in this way. See :ref:`getting-cmake` for help installing
-``CMake`` if you do not already have it. In order to run the tests,
-you will need ``CAMB``, ``CLASS``, and ``FAST-PT`` installed. See the instructions for
-:ref:`boltzmann-codes` and :ref:`getting-pt` for details.
+   # Create conda environment from the project specification
+   $ conda env create -n ccl-dev -f environment.yml
+   $ conda activate ccl-dev
+
+   # Install CCL in development mode
+   $ pip install --no-build-isolation -v -e .
+
+If you prefer a manual setup or virtualenv (using ``Python`` 3.11 or newer):
+
+.. code-block:: bash
+
+   # Install system dependencies (e.g. via brew or apt)
+   $ brew install cmake swig gsl fftw
+   # or: sudo apt-get install cmake swig libgsl-dev libfftw3-dev
+
+   # Create virtual environment (requires Python >= 3.11)
+   $ python3 -m venv venv
+   $ source venv/bin/activate
+
+   # Install Python dependencies
+   $ pip install --upgrade pip setuptools wheel
+   $ pip install numpy pytest pytest-cov
+
+   # Install CCL in development mode
+   $ pip install -v -e .
+
+To run the tests, you will need the Boltzmann codes installed (CAMB, CLASS, etc.),
+which are handled automatically if you use the Conda environment method.
 
 To compile the ``C`` code with debugging symbols, add the ``--debug`` option
 when calling ``setup.py``:
@@ -67,36 +93,3 @@ To uninstall ``CCL`` in developer mode, simply type
 .. code-block:: bash
 
    $ pip uninstall pyccl
-
-
-Bootstrapping a CCL Development Environment with ``conda``
-==========================================================
-
-One of the easier ways to get started with CCL development is to use
-``conda-forge`` to provide the third-party requirements above and the necessary
-compilers. The following commands will get you started with a ``conda-forge``-based
-development environment. Note that before you start, make sure to follow the
-`conda-forge instructions <https://conda-forge.org/docs/user/introduction.html#how-can-i-install-packages-from-conda-forge>`_
-for use and that your ``PYTHONPATH`` variable is not set.
-
-Then do the following
-
-.. code-block:: bash
-
-   $ conda create -n ccl-dev compilers cmake swig pyccl pytest flake8
-   $ conda activate ccl-dev
-   $ conda uninstall pyccl --force
-   $ git clone https://github.com/LSSTDESC/CCL.git
-   $ cd CCL
-   $ pip install --no-deps -e .
-
-This set of commands leaves a copy of the compiled ``C`` extension in the checked out
-copy of the code, e.g.,
-
-.. code-block:: bash
-
-   $ ls pyccl/*.so
-   pyccl/_ccllib.so
-
-If you make changes to the ``C`` library or checkout a new branch, simply rerun
-``pip install --no-deps -e .`` to rebuild the library.

@@ -155,6 +155,7 @@ typedef struct ccl_gsl_params {
   // Limber integration
   int INTEGRATION_LIMBER_GAUSS_KRONROD_POINTS;
   double INTEGRATION_LIMBER_EPSREL;
+  int INTEGRATION_LIMBER_QAGP_NPANELS;
   // Distance integrals
   double INTEGRATION_DISTANCE_EPSREL;
   // sigma_R integral

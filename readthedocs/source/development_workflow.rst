@@ -16,13 +16,33 @@ Working on the Python library
 After completing the :ref:`devinstall`, you can change the ``Python`` library
 in your local copy of CCL. Any changes you make will be visible in ``Python``
 after you restart your interpreter. A typical workflow is to make some change,
-rerun a failing benchmark or unit test, etc. until you've completed your new
 feature and/or fixed a bug. See :ref:`benchmarks` and :ref:`unittests` for instructions
 on how to run these test suites. Please add unit tests and benchmarks as appropriate for
 any new functionality. You should also make sure to run the linter by following
 the instructions in :ref:`flake8`. Finally, after you are satisfied with your new
 code, make sure to follow :ref:`updocs` in order to the properly document your
 new additions.
+
+For a quick development cycle:
+
+.. code-block:: bash
+
+   # 1. Active environment
+   $ conda activate ccl-dev
+
+   # 2. Make changes to Python or C files
+
+   # 3. If C files changed, rebuild
+   $ pip install --no-build-isolation -v -e .
+
+   # 4. Run relevant tests
+   $ pytest -vv pyccl/tests/test_yourmodule.py
+
+   # 5. Run linting
+   $ flake8 pyccl/
+
+   # 6. Full test suite before commit
+   $ OMP_NUM_THREADS=2 pytest -vv pyccl benchmarks
 
 
 Adding New Features to CCL
@@ -137,9 +157,9 @@ benchmark and unit tests. You can check the status of your builds by following t
 request page. If your build errors or fails, you can scroll through the log to find out what went wrong.
 Warnings from ``flake8`` will result in the tests not passing.
 
-What GHA does is dictated by the contents of the ``.github/`` folder in the CCL repo.
-Inside that folder you will find an ``environment.yml`` file, which contains a list of all packages
-needed by GHA to run the tests. You will need to edit it if any new code you've implemented introduces a
+What GHA does is dictated by ``.github/workflows/ci.yml`` and the top-level ``environment.yml`` file.
+The ``environment.yml`` file at the repository root contains the list of all packages
+used by developers and by GHA to build CCL and run the tests. You will need to edit it if any new code you've implemented introduces a
 new dependency. The file ``.github/workflows/ci.yml`` then contains the series of steps that GHA will
 take to run all tests.
 
