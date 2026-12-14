@@ -7,22 +7,26 @@ from typing import Callable, Literal, overload
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from ... import physical_constants as const
-from ...cosmology import Cosmology
-from ...power import linear_matter_power
-from ...halos import (
+from pyccl import physical_constants as const
+from pyccl.cosmology import Cosmology
+from pyccl.power import linear_matter_power
+from pyccl.halos import (
     HMCalculator,
     halomod_power_spectrum,
 )
-from ...halos.concentration import (
+from pyccl.halos.concentration import (
     Concentration,
     ConcentrationDuffy08,
 )
-from ...halos.massdef import MassDef
-from ...halos.profiles import HaloProfile, HaloProfileNFW
+from pyccl.halos.massdef import MassDef
+from pyccl.halos.profiles import HaloProfile, HaloProfileNFW
 
-from .halo_profiles import GasHaloProfile, StellarHaloProfile
-from .mass_fractions import MassFraction, mass_fractions
+from pyccl.baryons.fedeli14_bhm.halo_profiles import (
+    GasHaloProfile, StellarHaloProfile,
+)
+from pyccl.baryons.fedeli14_bhm.mass_fractions import (
+    MassFraction, mass_fractions,
+)
 
 
 MassFractions = tuple[MassFraction, MassFraction, MassFraction]
