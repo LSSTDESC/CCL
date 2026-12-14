@@ -1,4 +1,6 @@
-"""Baryonic halo model following `Fedeli (2014) <https://arxiv.org/abs/1401.2997>`_."""
+"""Baryonic halo model following
+`Fedeli (2014) <https://arxiv.org/abs/1401.2997>`_.
+"""
 
 from typing import Callable, Literal, overload
 
@@ -322,7 +324,7 @@ class BaryonHaloModel:
 
         Args:
             cosmo: Cosmology object.
-            a: Scale factor.
+            a: Cosmic scale factor of the FLRW metric.
 
         Returns:
             Bound gas, stellar and dark matter mass fraction functions,
@@ -380,7 +382,7 @@ class BaryonHaloModel:
 
         Args:
             cosmo: Cosmology object.
-            a: Scale factor.
+            a: Cosmic scale factor of the FLRW metric.
 
         Returns:
             Densities in units of
@@ -426,7 +428,7 @@ class BaryonHaloModel:
 
         Args:
             cosmo: Cosmology object.
-            a: Scale factor.
+            a: Cosmic scale factor of the FLRW metric.
 
         Returns:
             Combined profile of dark matter, bound gas and stars,
@@ -471,7 +473,7 @@ class BaryonHaloModel:
 
         Args:
             cosmo: Cosmology object.
-            a: Scale factor.
+            a: Cosmic scale factor of the FLRW metric.
 
         Returns:
             Dimensionless diffuse gas bias.
@@ -498,7 +500,7 @@ class BaryonHaloModel:
             cosmo: Cosmology object.
             k: Positive comoving wavenumbers
                 in units of :math:`\mathrm{Mpc}^{-1}`.
-            a: Scale factor.
+            a: Cosmic scale factor of the FLRW metric.
 
         Returns:
             Total matter power spectrum in
@@ -583,7 +585,7 @@ class BaryonHaloModel:
             cosmo: Cosmology object.
             k: Positive comoving wavenumbers in
                 :math:`\mathrm{Mpc}^{-1}`.
-            a: Scale factor.
+            a: Cosmic scale factor of the FLRW metric.
             separate_terms: Return individual power spectrum contributions.
 
         Returns:
@@ -682,7 +684,7 @@ class BaryonHaloModel:
             cosmo: Cosmology object.
             k: Positive comoving wavenumbers in
                 :math:`\mathrm{Mpc}^{-1}`.
-            a: Scale factor.
+            a: Cosmic scale factor of the FLRW metric.
 
         Returns:
             Power spectrum in :math:`\mathrm{Mpc}^3` with the
@@ -704,7 +706,7 @@ class BaryonHaloModel:
             cosmo: Cosmology object.
             k: Positive comoving wavenumbers in
                 :math:`\mathrm{Mpc}^{-1}`.
-            a: Scale factor.
+            a: Cosmic scale factor of the FLRW metric.
 
         Returns:
             Dimensionless baryonic boost with the shape of ``k``.
