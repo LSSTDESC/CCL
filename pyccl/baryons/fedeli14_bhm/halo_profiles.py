@@ -218,10 +218,17 @@ class GasHaloProfile(HaloProfile):
             """Return the radially weighted gas density shape."""
             return x**2 * (1 + (x / self.r_c)**2)**(-1.5 * self.beta)
 
-        norm = self._normalization()
+        component_mass = M_use * self.f_gas(M_use)
+        active = component_mass != 0
+        prof = np.zeros_like(q)
 
-        prof = _fourier_integral(q, shape, norm)
-        prof *= (M_use * self.f_gas(M_use))[:, None]
+        if np.any(active):
+            prof[active] = (
+                _fourier_integral(
+                    q[active], shape, self._normalization(),
+                )
+                * component_mass[active, None]
+            )
 
         if np.ndim(k) == 0:
             prof = np.squeeze(prof, axis=-1)
@@ -357,35 +364,41 @@ class StellarHaloProfile(HaloProfile):
         R = self.mass_def.get_radius(cosmo, M_use, a) / a
         q = R[:, None] * k_use[None, :]
 
+        component_mass = M_use * self.f_star(M_use)
+        active = component_mass != 0
+        prof = np.zeros_like(q)
+        q_active = q[active]
+
         # Exact Fourier transform of the truncated exponential profile.
-        if self.alpha == 1:
+        if np.any(active) and self.alpha == 1:
             lam = 1 / self.r_t
             norm = gammainc(2, lam)
-            q2 = q**2
+            q2 = q_active**2
 
             # Avoid cancellation in 1 - sinc(q) at small q.
             sinc_diff = np.where(
-                np.abs(q) < 1e-2,
+                np.abs(q_active) < 1e-2,
                 q2 * (1/6 - q2/120 + q2**2/5040),
-                1 - np.sinc(q / np.pi),
+                1 - np.sinc(q_active / np.pi),
             )
 
             numerator = norm + np.exp(-lam) * (
-                2 * np.sin(q / 2)**2 + lam * sinc_diff
+                2 * np.sin(q_active / 2)**2 + lam * sinc_diff
             )
 
-            prof = numerator / (
-                (1 + (q * self.r_t)**2) * norm
+            prof[active] = numerator / (
+                (1 + (q_active * self.r_t)**2) * norm
             )
-        else:
+        elif np.any(active):
             def shape(x: NDArray[np.float64]) -> NDArray[np.float64]:
                 """Return the radially weighted stellar density shape."""
                 return x * np.exp(-(x / self.r_t)**self.alpha)
 
-            prof = _fourier_integral(
-                q, shape, self._normalization(),
+            prof[active] = _fourier_integral(
+                q_active, shape, self._normalization(),
             )
-        prof *= (M_use * self.f_star(M_use))[:, None]
+
+        prof *= component_mass[:, None]
 
         if np.ndim(k) == 0:
             prof = np.squeeze(prof, axis=-1)

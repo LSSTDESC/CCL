@@ -456,3 +456,67 @@ def test_profile_scalar_parameter(cls, kwargs, parameter, scalar_type):
     assert converted == reference
     assert hash(converted) == hash(reference)
     assert repr(converted) == repr(reference)
+
+
+@pytest.mark.parametrize("cls, kwargs", [
+    (GasHaloProfile, {"f_gas": lambda M: np.zeros_like(M)}),
+    (StellarHaloProfile, {"f_star": lambda M: np.zeros_like(M)}),
+    (StellarHaloProfile, {
+        "f_star": lambda M: np.zeros_like(M), "alpha": 2.0,
+    }),
+])
+def test_zero_fraction_skips_integration(cosmo, monkeypatch, cls, kwargs):
+    """Tests that zero component masses bypass Fourier integration."""
+    def fail(*args, **kwargs):
+        """Raise if numerical integration is attempted."""
+        pytest.fail("Fourier integration should not be called.")
+
+    monkeypatch.setattr(
+        "pyccl.baryons.fedeli14_bhm.halo_profiles._fourier_integral",
+        fail,
+    )
+
+    profile = cls(mass_def="200m", **kwargs)
+    M = np.geomspace(1e10, 1e15, 5)
+    k = np.geomspace(1e-4, 1e5, 30)
+
+    np.testing.assert_array_equal(
+        profile.fourier(cosmo, k, M, 1.0), 0,
+    )
+
+
+@pytest.mark.parametrize("cls, name, kwargs", [
+    (GasHaloProfile, "f_gas", {}),
+    (StellarHaloProfile, "f_star", {}),
+    (StellarHaloProfile, "f_star", {"alpha": 2.0}),
+])
+def test_mixed_fraction_fourier(cosmo, cls, name, kwargs):
+    """Tests that mixed zero and nonzero fractions give correct profiles."""
+    def mixed_fraction(M):
+        """Return a mass fraction with a sharp lower mass threshold."""
+        return np.where(M >= 1e13, 0.1, 0.0)
+
+    profile = cls(
+        mass_def="200m",
+        **{name: mixed_fraction},
+        **kwargs,
+    )
+    reference = cls(
+        mass_def="200m",
+        **{name: fraction},
+        **kwargs,
+    )
+
+    M = np.array([1e11, 1e12, 1e13, 1e14])
+    k = np.r_[0, np.geomspace(1e-4, 100, 30)]
+
+    actual = profile.fourier(cosmo, k, M, 1.0)
+    expected = reference.fourier(cosmo, k, M[2:], 1.0)
+
+    np.testing.assert_array_equal(actual[:2], 0)
+    np.testing.assert_allclose(
+        actual[2:] / M[2:, None],
+        expected / M[2:, None],
+        rtol=1e-7,
+        atol=1e-9,
+    )
