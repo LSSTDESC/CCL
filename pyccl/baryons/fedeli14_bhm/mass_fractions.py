@@ -13,6 +13,7 @@ from scipy.special import erf
 from pyccl import physical_constants as const
 from pyccl.cosmology import Cosmology
 from pyccl.halos.halo_model import HMCalculator
+from pyccl.baryons.fedeli14_bhm._validation import _validate_scalar
 
 
 MassFraction = Callable[[ArrayLike], np.float64 | NDArray[np.float64]]
@@ -65,15 +66,17 @@ def mass_fractions(
         :math:`M_\odot`.
 
     Raises:
-        ValueError: If the scale factor, mass scales or widths are
-            non-positive or non-finite, the stellar density is
+        ValueError: If model parameters are not finite real scalars,
+            the scale factor, mass scales or widths are non-positive,
+            the stellar density is
             negative, non-finite or exceeds the baryon density,
             or the stellar normalization integral is non-positive
             or non-finite. The returned functions also raise
             ValueError for non-positive or non-finite halo masses.
     """
-    if not np.isfinite(a) or a <= 0:
-        raise ValueError("a must be positive and finite.")
+    a = _validate_scalar(a, "a")
+    if a <= 0:
+        raise ValueError(f"a must be positive. Got {a}.")
 
     h = cosmo["h"]
     f_b = cosmo["Omega_b"] / cosmo["Omega_m"]
@@ -84,6 +87,12 @@ def mass_fractions(
     m0_star = 5e12 / h if m0_star is None else m0_star
     m0_gas = 1e12 / h if m0_gas is None else m0_gas
 
+    m0_star = _validate_scalar(m0_star, "m0_star")
+    m0_gas = _validate_scalar(m0_gas, "m0_gas")
+    sigma_star = _validate_scalar(sigma_star, "sigma_star")
+    sigma_gas = _validate_scalar(sigma_gas, "sigma_gas")
+    rho_star = _validate_scalar(rho_star, "rho_star")
+
     params = {
         "m0_star": m0_star,
         "m0_gas": m0_gas,
@@ -91,12 +100,13 @@ def mass_fractions(
         "sigma_gas": sigma_gas,
     }
     for name, value in params.items():
-        if not np.isfinite(value) or value <= 0:
-            raise ValueError(
-                f"{name} must be positive and finite. Got {value}."
-            )
-    if not np.isfinite(rho_star) or rho_star < 0:
-        raise ValueError("rho_star must be non-negative and finite.")
+        if value <= 0:
+            raise ValueError(f"{name} must be positive. Got {value}.")
+
+    if rho_star < 0:
+        raise ValueError(
+            f"rho_star must be non-negative. Got {rho_star}."
+        )
 
     rho_b = const.RHO_CRITICAL * cosmo["Omega_b"] * h**2
     if rho_star > rho_b:

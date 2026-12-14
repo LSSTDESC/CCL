@@ -360,3 +360,53 @@ def test_massive_neutrino_normalization(a):
         1 - cosmo["Omega_b"] / cosmo["Omega_m"],
         rtol=1e-12, atol=0,
     )
+
+
+@pytest.mark.parametrize("name", [
+    "a", "m0_star", "m0_gas", "sigma_star", "sigma_gas", "rho_star",
+])
+@pytest.mark.parametrize("value", [
+    np.array([1.0]), [1.0], np.ones(2), "invalid", 1 + 2j,
+])
+def test_invalid_scalar_parameters(cosmo, hmc, name, value):
+    """Tests that nonscalar and nonnumeric parameters are rejected."""
+    kwargs = {"a": 1.0}
+    kwargs[name] = value
+
+    with pytest.raises(ValueError, match=rf"{name} must be"):
+        mass_fractions(cosmo, hmc=hmc, **kwargs)
+
+
+@pytest.mark.parametrize("value", [
+    None, np.array([1.0]), "invalid", 1 + 2j,
+])
+def test_invalid_callable_scalar_density(cosmo, hmc, value):
+    """Tests that invalid scalar densities from callables are rejected."""
+    with pytest.raises(ValueError, match="rho_star must be"):
+        mass_fractions(cosmo, 1.0, hmc, rho_star=lambda a: value)
+
+
+@pytest.mark.parametrize("scalar_type", [float, np.float64, np.array])
+def test_valid_scalar_parameters(cosmo, hmc, scalar_type):
+    """Tests that valid scalar representations give identical fractions."""
+    params = {
+        "a": 1.0,
+        "m0_star": 5e12,
+        "m0_gas": 1e12,
+        "sigma_star": 1.2,
+        "sigma_gas": 3.0,
+        "rho_star": 1e8,
+    }
+
+    reference = mass_fractions(cosmo, hmc=hmc, **params)
+    converted = mass_fractions(
+        cosmo, hmc=hmc,
+        **{name: scalar_type(value) for name, value in params.items()},
+    )
+
+    for expected, actual in zip(reference, converted):
+        assert isinstance(actual(1e13), np.float64)
+        np.testing.assert_array_equal(
+            actual(np.geomspace(1e8, 1e16, 100)),
+            expected(np.geomspace(1e8, 1e16, 100)),
+        )
