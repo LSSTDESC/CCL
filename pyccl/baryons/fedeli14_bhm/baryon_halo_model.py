@@ -21,6 +21,7 @@ from pyccl.halos.concentration import (
 from pyccl.halos.massdef import MassDef
 from pyccl.halos.profiles import HaloProfile, HaloProfileNFW
 
+from pyccl.baryons.fedeli14_bhm._validation import _validate_scalar
 from pyccl.baryons.fedeli14_bhm.halo_profiles import (
     GasHaloProfile, StellarHaloProfile,
 )
@@ -71,13 +72,13 @@ class _FedeliConcentration(Concentration):
         theta: float = 0.0,
     ) -> None:
         """Initialize the modified concentration relation."""
-        if not np.isfinite(p0) or p0 <= 0:
+        p0 = _validate_scalar(p0, "p0")
+        theta = _validate_scalar(theta, "theta")
+
+        if p0 <= 0:
             raise ValueError(
                 f"p0 must be positive and finite but has value {p0}."
             )
-        if not np.isfinite(theta):
-            raise ValueError(f"theta must be finite. Got {theta}.")
-
         self.concentration = concentration
         self.p0 = p0
         self.theta = theta
@@ -266,9 +267,10 @@ class BaryonHaloModel:
 
     Raises:
         ValueError: If the concentration mass definition differs
-            from that of the halo model calculator, p0 is not positive
-            and finite, theta is not finite, or b_d is negative or
-            nonfinite.
+            from that of the halo model calculator or model parameters
+            are outside their allowed ranges or are not finite real
+            scalars.
+        TypeError: If mass_fraction_kwargs contains unknown parameters.
     """
 
     def __init__(
@@ -310,22 +312,63 @@ class BaryonHaloModel:
                 f"{concentration.mass_def} != {self.mass_def}."
             )
 
-        if b_d is not None and (
-            not np.isfinite(b_d) or b_d < 0
-        ):
-            raise ValueError(
-                f"b_d must be non-negative and finite. Got {b_d}."
-            )
+        if b_d is not None:
+            b_d = _validate_scalar(b_d, "b_d")
+            if b_d < 0:
+                raise ValueError(
+                    f"b_d must be non-negative. Got {b_d}."
+                )
 
         self.b_d = b_d
-        self.beta = beta
-        self.r_c = r_c
-        self.alpha = alpha
-        self.r_t = r_t
 
-        self.mass_fraction_kwargs = dict(
-            mass_fraction_kwargs or {}
+        for name, value in {
+            "beta": beta,
+            "r_c": r_c,
+            "alpha": alpha,
+            "r_t": r_t,
+        }.items():
+            value = _validate_scalar(value, name)
+            if value <= 0:
+                raise ValueError(
+                    f"{name} must be positive. Got {value}."
+                )
+            setattr(self, name, value)
+
+        self.mass_fraction_kwargs = (
+            {} if mass_fraction_kwargs is None
+            else dict(mass_fraction_kwargs)
         )
+
+        for name, value in self.mass_fraction_kwargs.items():
+            if name not in {
+                "rho_star", "m0_star", "sigma_star",
+                "m0_gas", "sigma_gas",
+            }:
+                raise TypeError(
+                    f"Unknown mass fraction parameter: {name}."
+                )
+
+            if value is None and name in {
+                "rho_star", "m0_star", "m0_gas",
+            }:
+                continue
+
+            if name == "rho_star" and callable(value):
+                continue
+
+            value = _validate_scalar(value, name)
+
+            if name == "rho_star":
+                if value < 0:
+                    raise ValueError(
+                        f"{name} must be non-negative. Got {value}."
+                    )
+            elif value <= 0:
+                raise ValueError(
+                    f"{name} must be positive. Got {value}."
+                )
+
+            self.mass_fraction_kwargs[name] = value
 
         self.prof_dmo = HaloProfileNFW(
             mass_def=self.mass_def,

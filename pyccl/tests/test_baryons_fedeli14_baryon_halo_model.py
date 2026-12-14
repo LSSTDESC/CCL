@@ -757,3 +757,114 @@ def test_large_wavenumber_halo_model(alpha):
     np.testing.assert_allclose(
         reconstructed, total, rtol=1e-10, atol=0,
     )
+
+
+@pytest.mark.parametrize("name", [
+    "p0", "beta", "r_c", "alpha", "r_t",
+])
+@pytest.mark.parametrize("value", [
+    0, -1, np.nan, np.inf, [1.0], 1 + 0j, None,
+])
+def test_invalid_positive_model_parameter(name, value):
+    """Tests that invalid positive model parameters are rejected."""
+    with pytest.raises(ValueError, match=name):
+        BaryonHaloModel(**{name: value})
+
+
+@pytest.mark.parametrize("name", ["theta", "b_d"])
+@pytest.mark.parametrize("value", [
+    np.nan, np.inf, [1.0], 1 + 0j,
+])
+def test_invalid_scalar_model_parameter(name, value):
+    """Tests that invalid scalar model parameters are rejected."""
+    with pytest.raises(ValueError, match=name):
+        BaryonHaloModel(**{name: value})
+
+
+@pytest.mark.parametrize("name", [
+    "m0_star", "m0_gas", "sigma_star", "sigma_gas",
+])
+@pytest.mark.parametrize("value", [
+    0, -1, np.nan, np.inf, [1.0], 1 + 0j,
+])
+def test_invalid_mass_fraction_parameter(name, value):
+    """Tests that invalid mass fraction parameters are rejected."""
+    with pytest.raises(ValueError, match=name):
+        BaryonHaloModel(mass_fraction_kwargs={name: value})
+
+
+@pytest.mark.parametrize("name", ["sigma_star", "sigma_gas"])
+def test_missing_mass_fraction_width(name):
+    """Tests that mass fraction widths cannot be None."""
+    with pytest.raises(ValueError, match=name):
+        BaryonHaloModel(mass_fraction_kwargs={name: None})
+
+
+@pytest.mark.parametrize("value", [
+    -1, np.nan, np.inf, [1.0], 1 + 0j,
+])
+def test_invalid_static_stellar_density(value):
+    """Tests that invalid static stellar densities are rejected."""
+    with pytest.raises(ValueError, match="rho_star"):
+        BaryonHaloModel(mass_fraction_kwargs={"rho_star": value})
+
+
+def test_unknown_mass_fraction_parameter():
+    """Tests that unknown mass fraction parameters are rejected."""
+    with pytest.raises(TypeError, match="typo"):
+        BaryonHaloModel(mass_fraction_kwargs={"typo": 3})
+
+
+def test_default_mass_fraction_parameters():
+    """Tests that cosmology dependent defaults remain supported."""
+    params = {
+        "rho_star": None,
+        "m0_star": None,
+        "m0_gas": None,
+    }
+
+    model = BaryonHaloModel(mass_fraction_kwargs=params)
+
+    assert model.mass_fraction_kwargs == params
+
+
+def test_callable_stellar_density_initialization():
+    """Tests that callable stellar densities are evaluated lazily."""
+    def rho_star(a):
+        """Return the stellar density when evaluated."""
+        pytest.fail("Stellar density evaluated during initialization.")
+
+    model = BaryonHaloModel(
+        mass_fraction_kwargs={"rho_star": rho_star},
+    )
+
+    assert model.mass_fraction_kwargs["rho_star"] is rho_star
+
+
+def test_model_parameter_scalar_types():
+    """Tests that static model parameters are normalized to floats."""
+    params = {
+        "m0_star": np.float64(5e12),
+        "m0_gas": np.array(1e12),
+        "sigma_star": np.float64(1.2),
+        "sigma_gas": np.int64(3),
+        "rho_star": np.int64(0),
+    }
+
+    model = BaryonHaloModel(
+        beta=np.float64(2 / 3),
+        r_c=np.array(0.05),
+        alpha=np.int64(1),
+        r_t=np.float64(0.03),
+        b_d=np.float64(0),
+        mass_fraction_kwargs=params,
+    )
+
+    for name in ("beta", "r_c", "alpha", "r_t", "b_d"):
+        assert type(getattr(model, name)) is float
+
+    for name, value in model.mass_fraction_kwargs.items():
+        assert type(value) is float
+        assert value == params[name]
+
+    assert model.mass_fraction_kwargs is not params
