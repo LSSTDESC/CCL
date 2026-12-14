@@ -712,3 +712,48 @@ def test_component_terms_scalar_wavenumber(cosmo):
                 value, array[pair][name][0],
                 rtol=1e-12, atol=0,
             )
+
+
+@pytest.mark.parametrize("alpha", [1.0, 2.0])
+def test_large_wavenumber_halo_model(alpha):
+    """Tests that the halo model converges at large wavenumbers."""
+    cosmo = ccl.Cosmology(
+        Omega_c=0.10,
+        Omega_b=0.05,
+        h=0.67,
+        n_s=0.96,
+        sigma8=0.8,
+        transfer_function="eisenstein_hu",
+    )
+
+    hmc = ccl.halos.HMCalculator(
+        mass_function="Tinker08",
+        halo_bias="Tinker10",
+        mass_def="200m",
+        log10M_min=6,
+        log10M_max=17,
+        nM=512,
+    )
+
+    model = BaryonHaloModel(hmc=hmc, alpha=alpha)
+
+    k = np.geomspace(1e-4, 1e3, 128)
+    a = 1.0
+
+    total = model.pk_total(cosmo, k, a)
+    dmo = model.pk_total_dmo(cosmo, k, a)
+    components = model.pk_components(cosmo, k, a)
+
+    reconstructed = sum(
+        value if i == j else 2 * value
+        for (i, j), value in components.items()
+    )
+
+    assert np.all(np.isfinite(total))
+    assert np.all(np.isfinite(dmo))
+    assert np.all(total > 0)
+    assert np.all(dmo > 0)
+
+    np.testing.assert_allclose(
+        reconstructed, total, rtol=1e-10, atol=0,
+    )
