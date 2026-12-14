@@ -92,14 +92,65 @@ def test_reset_parameters():
     assert baryons == ccl.BaryonsFedeli14()
 
 
-def test_invalid_update():
+@pytest.mark.parametrize("name,value", [
+    ("p0", -1),
+    ("theta", np.nan),
+    ("beta", -1),
+    ("r_c", 0),
+    ("alpha", np.nan),
+    ("r_t", -5),
+    ("b_d", -1),
+    ("rho_star", -1),
+    ("m0_star", 0),
+    ("sigma_star", -1),
+    ("m0_gas", -1),
+    ("sigma_gas", np.inf),
+])
+def test_invalid_model_parameter(name, value):
+    """Tests that invalid physical parameters fail at initialization."""
+    with pytest.raises(ValueError, match=name):
+        ccl.BaryonsFedeli14(**{name: value})
+
+
+@pytest.mark.parametrize("name,value", [
+    ("p0", -1),
+    ("theta", np.nan),
+    ("beta", -1),
+    ("r_c", 0),
+    ("alpha", np.nan),
+    ("r_t", -5),
+    ("b_d", -1),
+    ("rho_star", -1),
+    ("m0_star", 0),
+    ("sigma_star", -1),
+    ("m0_gas", -1),
+    ("sigma_gas", np.inf),
+])
+def test_invalid_update(cosmo, name, value):
     """Tests that an invalid update leaves the model unchanged."""
     baryons = ccl.BaryonsFedeli14()
+    original_model = baryons._model
+    original_repr = repr(baryons)
+    original_hash = hash(baryons)
 
-    with pytest.raises(ValueError):
-        baryons.update_parameters(p0=-1)
+    k = np.geomspace(1e-3, 100, 16)
+    expected = baryons.boost_factor(cosmo, k, 1.0)
+
+    params = {"p0": 1.2, "theta": -0.1}
+    params[name] = value
+
+    with pytest.raises(ValueError, match=name):
+        baryons.update_parameters(**params)
 
     assert baryons == ccl.BaryonsFedeli14()
+    assert baryons._model is original_model
+    assert repr(baryons) == original_repr
+    assert hash(baryons) == original_hash
+
+    np.testing.assert_array_equal(
+        baryons.boost_factor(cosmo, k, 1.0),
+        expected,
+    )
 
 
 def test_unknown_parameter():
