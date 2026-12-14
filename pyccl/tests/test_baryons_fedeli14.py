@@ -521,3 +521,36 @@ def test_reduced_grid_fallback(cosmo):
         rtol=1e-12,
         atol=0,
     )
+
+
+@pytest.mark.parametrize("integer_type", [np.int32, np.int64])
+def test_grid_integer_normalization(integer_type):
+    """Tests that grid sizes have consistent types and hashes."""
+    first = ccl.BaryonsFedeli14(n_k=32, n_a=16)
+    second = ccl.BaryonsFedeli14(
+        n_k=integer_type(32),
+        n_a=integer_type(16),
+    )
+
+    assert type(second.n_k) is int
+    assert type(second.n_a) is int
+    assert first == second
+    assert repr(first) == repr(second)
+    assert hash(first) == hash(second)
+
+
+def test_grid_integer_update():
+    """Tests that updated grid sizes are normalized to Python integers."""
+    baryons = ccl.BaryonsFedeli14()
+    baryons.update_parameters(
+        n_k=np.int64(32),
+        n_a=np.int64(16),
+    )
+
+    expected = ccl.BaryonsFedeli14(n_k=32, n_a=16)
+
+    assert type(baryons.n_k) is int
+    assert type(baryons.n_a) is int
+    assert baryons == expected
+    assert repr(baryons) == repr(expected)
+    assert hash(baryons) == hash(expected)

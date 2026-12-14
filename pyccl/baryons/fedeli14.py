@@ -166,8 +166,8 @@ class BaryonsFedeli14(Baryons):
                     f"Got {value}."
                 )
 
-        self.n_k = n_k
-        self.n_a = n_a
+        self.n_k = None if n_k is None else int(n_k)
+        self.n_a = None if n_a is None else int(n_a)
 
         self._model = self._make_model()
 
