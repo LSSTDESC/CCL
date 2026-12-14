@@ -35,7 +35,13 @@ def mass_fractions(
     Fractions refer to equivalent dark matter only halo masses and
     need not sum to unity. The gas fraction excludes diffuse gas.
     The stellar fraction is normalized to the comoving cosmic
-    stellar density.
+    stellar density following Eqs. (2.4) and (3.3) of Fedeli (2014).
+    The numerical integration uses the mass grid and unresolved
+    low mass correction of the CCL halo model calculator.
+    The normalization can therefore depend on the lower mass
+    integration bound, particularly for broad stellar mass fraction
+    distributions and at high redshift. Users should check mass
+    bound stability for their chosen model parameters.
 
     Args:
         cosmo: :class:`~pyccl.cosmology.Cosmology` object.

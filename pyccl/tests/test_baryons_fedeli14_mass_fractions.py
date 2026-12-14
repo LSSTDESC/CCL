@@ -410,3 +410,23 @@ def test_valid_scalar_parameters(cosmo, hmc, scalar_type):
             actual(np.geomspace(1e8, 1e16, 100)),
             expected(np.geomspace(1e8, 1e16, 100)),
         )
+
+
+@pytest.mark.parametrize("a", [0.25, 0.5, 0.75, 1.0])
+def test_stellar_lower_mass_bound_stability(cosmo, a):
+    """Tests that stellar normalization is stable near the lower mass bound."""
+    _, f_star, _ = mass_fractions(
+        cosmo, a, _make_hmc(log10M_min=6, nM=2048),
+    )
+    _, f_star_truncated, _ = mass_fractions(
+        cosmo, a, _make_hmc(log10M_min=6.5, nM=2048),
+    )
+
+    m0_star = 5e12 / cosmo["h"]
+
+    np.testing.assert_allclose(
+        f_star_truncated(m0_star),
+        f_star(m0_star),
+        rtol=1e-4,
+        atol=0,
+    )
