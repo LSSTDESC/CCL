@@ -33,7 +33,7 @@ class BaryonsFedeli14(Baryons):
     halo model power spectra,
 
     .. math::
-        B(k,a) = \frac{P_{\rm bary}(k,a)}{P_{\rm DMO}(k,a)}.
+        f_{\rm Fedeli14}(k,a) = \frac{P_{\rm bary}(k,a)}{P_{\rm DMO}(k,a)}.
 
     The model includes dark matter, bound gas, stars and diffuse
     gas. By default, the diffuse gas bias enforces unity large
