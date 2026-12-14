@@ -46,7 +46,7 @@ class _FedeliConcentration(Concentration):
         theta: Mass dependence of the concentration modification.
 
     Raises:
-        ValueError: If the modification parameters are invalid.
+        ValueError: If p0 or theta are invalid.
     """
 
     name = "Fedeli14"
