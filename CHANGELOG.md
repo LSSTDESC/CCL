@@ -16,6 +16,9 @@
   fewer such elements but does not remove them. Pass `'qag_quad'` for the
   previous values. The non-Limber method FKEM still uses `'qag_quad'` for its
   Limber integrals (#1334).
+- Added `pyccl.pk_response.py`, which implements `resp_Pmm_hresponse()`, `resp_Pgm_darkemu()`, `resp_Pgg_darkemu()`.
+  These functions allow for the calculation of the super-survey modes responsible for super-sample covariance.
+
 
 # v3.1.2 Changes
 - Fixed dynamic versioning
