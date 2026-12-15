@@ -1,0 +1,28 @@
+digraph pipeline {
+  rankdir=LR; nodesep=0.3; ranksep=0.4;
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor=white, color="#555555"];
+  edge [color="#555555", arrowsize=0.6, fontname="Helvetica", fontsize=8];
+
+  init [label="Cosmology(...)\n_build_parameters\n_build_config\n→ lib.cosmology_create", fillcolor="#ffe08a"];
+  dist [label="compute_distances()\nchi(a), E(a), a(chi)\n[C, GSL splines]"];
+  grow [label="compute_growth()\nD(a), f(a)\n[C, GSL ODE]"];
+  plin [label="compute_linear_power()\nEH / BBKS [C]\nCAMB / CLASS / ISiTGR [Python]\nemulator [Python]\n→ rescale sigma8, mu-Sigma [C]"];
+  pnl  [label="compute_nonlin_power()\nhalofit [C] · linear · CAMB · emulator\n+ Baryons.include_baryonic_effects"];
+  sig  [label="compute_sigma()\nsigma(M, a) spline [C]"];
+  store [label="cosmo._pk_lin / cosmo._pk_nl\n{name: Pk2D}\ndefault: 'delta_matter:delta_matter'", shape=folder, fillcolor="#f4f4f4"];
+
+  init -> dist -> grow -> plin -> pnl;
+  plin -> sig;
+  plin -> store; pnl -> store;
+
+  trc  [label="Tracers\n(kernels & transfers)"];
+  cl   [label="angular_cl\n(Limber in C, or FKEM)"];
+  xi   [label="correlation*"];
+  cov  [label="angular_cl_cov_cNG / _SSC"];
+  hm   [label="halos (HMCalculator,\nhalomod_*)"];
+  pt   [label="nl_pt calculators"];
+  store -> cl [label="p_of_k_a"]; trc -> cl; cl -> xi;
+  store -> hm; sig -> hm; store -> pt;
+  hm -> cov [label="Tk3D"]; trc -> cov;
+  hm -> cl [label="Pk2D", style=dashed]; pt -> cl [label="Pk2D", style=dashed];
+}

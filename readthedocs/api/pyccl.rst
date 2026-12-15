@@ -12,6 +12,7 @@ Subpackages
    pyccl.halos
    pyccl.modified_gravity
    pyccl.nl_pt
+   pyccl.nonlimber
 
 Submodules
 ----------
@@ -38,5 +39,5 @@ Module contents
 
 .. automodule:: pyccl
    :members:
-   :undoc-members:
    :show-inheritance:
+   :undoc-members:

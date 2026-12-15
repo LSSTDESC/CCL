@@ -1,0 +1,36 @@
+digraph layers {
+  rankdir=TB; newrank=true; nodesep=0.25; ranksep=0.45;
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor=white, color="#555555"];
+  edge [color="#555555", arrowsize=0.6];
+
+  subgraph cluster_user { label="Public Python API (pyccl namespace)"; fontname="Helvetica"; style="rounded,filled"; fillcolor="#fff7d6"; color="#c9a227";
+    cosmo [label="Cosmology / CosmologyCalculator\n(cosmology.py)", fillcolor="#ffe08a"];
+    front [label="Physics functions taking cosmo first\nbackground · power · tracers · cells\ncorrelations · covariances · neutrinos"];
+    cont  [label="Containers\nPk2D (pk2d.py) · Tk3D (tk3d.py) · Tracer"];
+  }
+  subgraph cluster_py { label="Pure-Python subpackages"; fontname="Helvetica"; style="rounded,filled"; fillcolor="#eef6ee"; color="#6aa56a";
+    halos [label="halos/\nmass functions, bias, c(M),\nprofiles, HMCalculator, P(k)/T(k) builders"];
+    nlpt  [label="nl_pt/\nEPT, LPT, BACCO bias"];
+    bar   [label="baryons/\nSchneider15, vanDaalen19,\nSP(k), BACCO"];
+    emu   [label="emulators/\nCosmicEmu, BACCO"];
+    mg    [label="modified_gravity/\nmu-Sigma"];
+    nonl  [label="nonlimber/\nFKEM"];
+    boltz [label="boltzmann.py\nCAMB / CLASS / ISiTGR drivers"];
+  }
+  infra [label="Infrastructure: _core (CCLObject, locking, caching, repr, global parameters)\npyutils (status check, vectorisers, spline & FFTLog helpers) · errors", fillcolor="#eeeeee"];
+  swig  [label="pyccl.ccllib  (alias pyccl.lib)\nSWIG extension built from pyccl/*.i", shape=component, fillcolor="#cfe0ff"];
+  clib  [label="libccl (C99, src/*.c, include/*.h)\nbackground & growth · EH/BBKS · halofit · sigma(R), sigma(M)\ntracer kernels · Limber C_ell & covariances · correlations · FFTLog\nf1d / f2d / f3d spline containers", fillcolor="#e8eefc"];
+  ext   [label="GSL · FFTW3 · OpenMP", shape=cylinder, fillcolor="#fff1c1"];
+  opt   [label="Optional Python packages\ncamb · classy · isitgr · fastpt · velocileptors\nbaccoemu · dark_emulator · MiraTitanHMFemulator", shape=note, fillcolor=white, fontcolor="#555555"];
+
+  cosmo -> front [label=" exposes as methods", fontsize=8];
+  front -> cont;
+  cosmo -> cont;
+  halos -> cont; nlpt -> cont; bar -> cont; emu -> cont; boltz -> cont;
+  cosmo -> bar [style=dashed]; cosmo -> emu [style=dashed]; cosmo -> mg [style=dashed]; cosmo -> boltz [style=dashed];
+  front -> nonl [style=dashed];
+  front -> swig; cont -> swig; halos -> swig [label=" sigma(M) only", fontsize=8]; nonl -> swig;
+  swig -> clib -> ext;
+  boltz -> opt [style=dotted]; nlpt -> opt [style=dotted]; emu -> opt [style=dotted]; halos -> opt [style=dotted]; bar -> opt [style=dotted];
+  {rank=same; infra; swig;}
+}
