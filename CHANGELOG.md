@@ -1,6 +1,7 @@
 # Unreleased
 
 ## Python library
+- Require Python 3.11 or newer (drop support for Python 3.10).
 - Added `pyccl.baryons.fedeli14.BaryonsFedeli14`, a baryonic halo model
   based on [Fedeli (2014)](https://arxiv.org/abs/1401.2997),
   including dark matter, gas and stellar components, diffuse gas,
