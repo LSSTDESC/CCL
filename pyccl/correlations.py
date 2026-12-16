@@ -374,7 +374,7 @@ def correlation_ab(cosmo, *, r_p: np.ndarray, z: np.ndarray,
     Computes :math:`w_{ab}`.
     .. math::
         \\w_{ab}(r_p)=\\int dz\\,(W)(z)
-        \\int\\frac{dk k}{2\\pi^2}\\,P(k,a)\\,J_n(k r_p)
+        \\int\\frac{dk k}{2\\pi}\\,P(k,a)\\,J_n(k r_p)
 
         Args:
             cosmo (:class:`~pyccl.core.Cosmology`): A Cosmology object.
@@ -457,7 +457,7 @@ def _fftlog_wrap(r_p: np.ndarray, a: float, p_of_k_a,
                  n=0):
     '''Computes the integral
        .. math::
-          \\xi(r_p,a)=\\int\\frac{dk k}{2\\pi^2}\\,P(k,a)\\,J_n(k r_p)
+          \\xi(r_p,a)=\\int\\frac{dk k}{2\\pi}\\,P(k,a)\\,J_n(k r_p)
        Adapted from pyccl.halos.profiles.profile_base._fftlog_wrap.
     '''
     # Note: The _fftlog_transform solves for
