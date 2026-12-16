@@ -68,6 +68,7 @@ set(TEST_SRC
     benchmarks/ccl_test_utils.c
     benchmarks/ccl_test_f2d.c
     benchmarks/ccl_test_f3d.c
+    benchmarks/ccl_test_cls.c
 )
 
 # Extra distribution files installed to share/ccl

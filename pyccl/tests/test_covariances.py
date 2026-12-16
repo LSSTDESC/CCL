@@ -51,6 +51,25 @@ def get_tracer():
     return t
 
 
+@pytest.mark.parametrize("method", ["qagp", "qag_quad", "spline"])
+def test_covariance_ignores_bessel_derivatives(method):
+    tr = get_tracer()
+    tsp = get_tk3d()
+    ell = np.array([2.0, 20.0, 200.0])
+    expected = ccl.angular_cl_cov_cNG(
+        COSMO, tr, tr, ell=ell, t_of_kk_a=tsp, integration_method=method
+    )
+    chis = np.linspace(CHIMIN, CHIMAX, NCHI)
+    for derivative in [1, 2]:
+        tr.add_tracer(
+            COSMO, kernel=(chis, np.ones(NCHI)), der_bessel=derivative
+        )
+    actual = ccl.angular_cl_cov_cNG(
+        COSMO, tr, tr, ell=ell, t_of_kk_a=tsp, integration_method=method
+    )
+    np.testing.assert_allclose(actual, expected, rtol=1e-12, atol=0)
+
+
 @pytest.mark.parametrize("alpha,beta,typ", [(3., 3., 'SSC'),
                                             (3., 2., 'SSC'),
                                             (2., 3., 'SSC'),
