@@ -1,4 +1,5 @@
 import os
+import shlex
 import shutil
 import sys
 from subprocess import call
@@ -34,7 +35,13 @@ def _cache_matches(build_dir, expected_source, expected_python):
     )
 
 
-def _compile_ccl(build_dir, download_deps, build_testing, target=None):
+def _compile_ccl(
+    build_dir,
+    download_deps,
+    build_testing,
+    target=None,
+    forward_cmake_args=False,
+):
     if not _cache_matches(build_dir, ".", sys.executable):
         shutil.rmtree(build_dir)
     os.makedirs(build_dir, exist_ok=True)
@@ -46,6 +53,10 @@ def _compile_ccl(build_dir, download_deps, build_testing, target=None):
         f"-DBUILD_TESTING={'ON' if build_testing else 'OFF'}",
         f"-DPython3_EXECUTABLE={sys.executable}",
     ]
+    if forward_cmake_args:
+        cmake_args = os.environ.get("CMAKE_ARGS", "")
+        if cmake_args:
+            cmd.extend(shlex.split(cmake_args))
     if call(cmd) != 0:
         raise RuntimeError(
             "Could not run CMake configuration. Make sure "
@@ -141,6 +152,7 @@ class Build(_build):
                 download_deps=True,
                 build_testing=False,
                 target="ccllib",
+                forward_cmake_args=True,
             )
             dest_dir = os.path.join(self.build_lib, "pyccl")
             _copy_package_outputs(self.build_temp, dest_dir)

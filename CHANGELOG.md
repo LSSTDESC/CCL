@@ -34,6 +34,9 @@
 - Replace `setuptools_scm` with a single top-level `VERSION` file shared by
   CMake, `pyproject.toml`, and Read the Docs, and gate PyPI release builds on
   matching `vX.Y.Z` release tags and verified wheel/sdist metadata (#1365).
+- Forward `CMAKE_ARGS` in non-editable `setup.py` builds, honor target
+  `PREFIX` under `CONDA_BUILD=1`, and require OpenMP when `FORCE_OPENMP=ON` to
+  support direct `pip install` builds on `conda-forge` (#1365).
 
 # v3.1.2 Changes
 - Fixed dynamic versioning

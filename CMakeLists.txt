@@ -74,14 +74,25 @@ set(TEST_SRC
 set(EXTRA_DIST README.md LICENSE LICENSE_COSMICEMU)
 
 # Prefer packages and runtime libraries from an active conda environment.
-if(DEFINED ENV{CONDA_PREFIX} AND NOT "$ENV{CONDA_PREFIX}" STREQUAL "")
-    if(NOT "$ENV{CONDA_PREFIX}" IN_LIST CMAKE_PREFIX_PATH)
-        list(APPEND CMAKE_PREFIX_PATH "$ENV{CONDA_PREFIX}")
+# Under conda-build / rattler-build, CONDA_PREFIX can point to BUILD_PREFIX
+# during cross-compilation; use the target host PREFIX instead.
+set(_ccl_conda_prefix "")
+if("$ENV{CONDA_BUILD}" STREQUAL "1")
+    if(DEFINED ENV{PREFIX} AND NOT "$ENV{PREFIX}" STREQUAL "")
+        set(_ccl_conda_prefix "$ENV{PREFIX}")
     endif()
-    if(NOT "$ENV{CONDA_PREFIX}/lib" IN_LIST CMAKE_BUILD_RPATH)
-        list(APPEND CMAKE_BUILD_RPATH "$ENV{CONDA_PREFIX}/lib")
+elseif(DEFINED ENV{CONDA_PREFIX} AND NOT "$ENV{CONDA_PREFIX}" STREQUAL "")
+    set(_ccl_conda_prefix "$ENV{CONDA_PREFIX}")
+endif()
+if(NOT "${_ccl_conda_prefix}" STREQUAL "")
+    if(NOT "${_ccl_conda_prefix}" IN_LIST CMAKE_PREFIX_PATH)
+        list(APPEND CMAKE_PREFIX_PATH "${_ccl_conda_prefix}")
+    endif()
+    if(NOT "${_ccl_conda_prefix}/lib" IN_LIST CMAKE_BUILD_RPATH)
+        list(APPEND CMAKE_BUILD_RPATH "${_ccl_conda_prefix}/lib")
     endif()
 endif()
+unset(_ccl_conda_prefix)
 set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
 
 # Find system dependencies or download and build them when CCL_DOWNLOAD_DEPS=ON
@@ -90,6 +101,8 @@ include(BuildGSL)
 
 if(CMAKE_C_COMPILER_ID STREQUAL "AppleClang" AND CMAKE_C_COMPILER_VERSION VERSION_LESS 13 AND NOT FORCE_OPENMP)
     # Apple Clang 12 (and below) have issues with OpenMP and CMake, so skip probing unless forced.
+elseif(FORCE_OPENMP)
+    find_package(OpenMP REQUIRED COMPONENTS C)
 else()
     find_package(OpenMP COMPONENTS C)
 endif()
