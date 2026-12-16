@@ -16,6 +16,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
+          # Full history and remote refs are needed for `git tag --points-at`
+          # and `git branch -r --contains HEAD` below.
           fetch-depth: 0
 
       - name: Validate VERSION and release metadata
