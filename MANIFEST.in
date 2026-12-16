@@ -6,6 +6,7 @@ recursive-exclude examples *.ipynb
 recursive-include benchmarks *.c
 recursive-include benchmarks *.h
 include CMakeLists.txt
+include VERSION
 include pyccl/CMakeLists.txt
 include LICENSE
 include LICENSE_COSMICEMU

@@ -1,6 +1,19 @@
 cmake_minimum_required(VERSION 3.22...3.31)
+
+set(_ccl_version_file "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
+if(NOT EXISTS "${_ccl_version_file}")
+    message(FATAL_ERROR "Missing VERSION file at '${_ccl_version_file}'")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_ccl_version_file}")
+file(READ "${_ccl_version_file}" CCL_VERSION)
+string(STRIP "${CCL_VERSION}" CCL_VERSION)
+if(NOT CCL_VERSION MATCHES "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" OR CCL_VERSION STREQUAL "0.0.0")
+    message(FATAL_ERROR "VERSION file must contain a strict X.Y.Z release version (no leading zeros, not 0.0.0); got '${CCL_VERSION}'")
+endif()
+unset(_ccl_version_file)
+
 project(ccl
-    VERSION 3.3.6
+    VERSION ${CCL_VERSION}
     DESCRIPTION "DESC Core Cosmology Library: cosmology routines with validated numerical accuracy"
     LANGUAGES C
 )
