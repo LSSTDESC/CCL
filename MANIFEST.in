@@ -6,11 +6,17 @@ recursive-exclude examples *.ipynb
 recursive-include benchmarks *.c
 recursive-include benchmarks *.h
 include CMakeLists.txt
+include VERSION
 include pyccl/CMakeLists.txt
 include LICENSE
 include LICENSE_COSMICEMU
 include README.md
+prune adr
 prune doc
 prune readthedocs
 prune .travis
 exclude .*
+exclude CMakePresets.json
+exclude pyccl/_ccllib.so
+exclude pyccl/ccllib.py
+global-exclude *.dSYM *.dSYM/**

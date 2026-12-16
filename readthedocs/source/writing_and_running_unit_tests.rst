@@ -79,8 +79,8 @@ commands from the top-level CCL directory
 .. code-block:: bash
 
    # Full CMake build with C tests
-   $ cmake -H. -Bbuild -DPYTHON_VERSION=0.0.0
-   $ make -Cbuild all
+   $ cmake -S . -B build
+   $ cmake --build build --parallel
 
    # Run C test suite
-   $ ./build/check_ccl
+   $ ctest --test-dir build --output-on-failure

@@ -103,8 +103,13 @@ Updating the Changelog and Documentation
 
 Please follow the following guidelines for documenting changes to CCL:
 
-- New features and bug fixes should be documented in the ``CHANGELOG.md``
+- New features, bug fixes, and notable build or packaging changes should be
+  documented under the ``# Unreleased`` section at the top of ``CHANGELOG.md``
   with a brief description and the GitHub pull request number.
+- Do **not** modify the top-level ``VERSION`` file in feature, bug-fix, or
+  maintenance pull requests. ``VERSION`` stays at the most recently released
+  version until a release manager prepares the next release (see
+  `Deploying a New Release`_).
 - Any new derivations/math essential to understanding a new CCL feature should be
   documented in the CCL note. See :ref:``cclnote`` for instructions on how to
   modify and compile it.
@@ -167,8 +172,17 @@ take to run all tests.
 Deploying a New Release
 =======================
 
-New releases are now automatically deployed after tagging them on github. Administrators can do so
-here https://github.com/LSSTDESC/CCL/releases/new once the new code is in the ``master`` branch.
+Release versions are controlled by the top-level ``VERSION`` file (strict ``X.Y.Z`` format).
+Between releases, ``VERSION`` remains set to the most recently released version while new changes accumulate under ``# Unreleased`` in ``CHANGELOG.md``.
+
+When preparing a new release, administrators should:
+
+1. Choose the new ``X.Y.Z`` version number from the changes accumulated under ``# Unreleased`` in ``CHANGELOG.md`` following the semantic versioning rules in :doc:`api`.
+2. Open and merge a release-preparation pull request into ``master`` (or ``releases/*``) that updates ``VERSION`` to ``X.Y.Z`` and moves the ``# Unreleased`` entries in ``CHANGELOG.md`` under a new ``# vX.Y.Z Changes`` heading (leaving a fresh ``# Unreleased`` section above it).
+   To dry-run wheel and sdist builds beforehand, you can trigger the ``Build and publish to PyPI`` workflow via ``workflow_dispatch`` on that branch to publish to TestPyPI.
+3. Immediately publish a GitHub Release at https://github.com/LSSTDESC/CCL/releases/new targeting that merged commit with tag ``vX.Y.Z`` (with "Set as a pre-release" unchecked).
+
+The release workflow validates that ``VERSION`` is strict ``X.Y.Z``, the release is not marked as a pre-release, the checked-out commit is on ``master`` or ``releases/*`` and carries tag ``vX.Y.Z``, and the built sdist and wheel metadata match ``VERSION`` before publishing to PyPI (from which ``conda-forge`` builds its package).
 
 
 .. _rtd:

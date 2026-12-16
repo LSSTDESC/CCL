@@ -9,8 +9,8 @@ install. This installation method creates a symbolic link between your ``Python`
 ``site-packages`` directory and the copy of CCL you are working on locally. Thus
 when you change CCL ``Python`` code, you do not need to reinstall CCL in order
 for the changes to be visible system-wide. Note, if you change the CCL ``C``
-code, you will need to force CCL to recompile the code (and copy the resulting
-``.so`` into the ``Python`` package) by rerunning the command below.
+code, you will need to recompile the C library and extension (for example with
+``make use-release`` or by rerunning the editable install command below).
 
 To install CCL using a ``pip`` developer installation, it is recommended to use
 a Conda environment to manage dependencies (matching the CI environment). Make
@@ -50,39 +50,66 @@ If you prefer a manual setup or virtualenv (using ``Python`` 3.11 or newer):
 To run the tests, you will need the Boltzmann codes installed (CAMB, CLASS, etc.),
 which are handled automatically if you use the Conda environment method.
 
-To compile the ``C`` code with debugging symbols, add the ``--debug`` option
-when calling ``setup.py``:
+Side-by-Side Release, Profiling, and Debug Builds
+=================================================
+
+Developer editable installs build into ``build/release`` and point
+``pyccl/_ccllib.so`` and ``pyccl/ccllib.py`` at it via relative symlinks.
+You can keep ``Release`` (``build/release``), profiling ``RelWithDebInfo``
+(``build/relwithdebinfo``, compiled with ``-O3 -DNDEBUG -g`` and frame
+pointers plus macOS ``.dSYM`` bundles), and ``Debug`` (``build/debug``,
+compiled with ``-O0 -g`` and assertions enabled) built side by side and switch
+``pyccl`` between them with ``make``:
 
 .. code-block:: bash
 
-   $ python setup.py --debug develop
+   # Build all three configurations side by side
+   $ make build-all
 
-Or with ``pip``:
+   # Switch pyccl to the profiling (RelWithDebInfo) build
+   $ make use-profile
+
+   # Switch pyccl to the unoptimized Debug build
+   $ make use-debug
+
+   # Switch pyccl back to the optimized Release build
+   $ make use-release
+
+   # Show the active symlink target and which build directories exist
+   $ make status
+
+Equivalent presets (``release``, ``profile``, and ``debug``) are defined in
+``CMakePresets.json`` for direct CMake CLI or IDE use:
 
 .. code-block:: bash
 
-   $ pip install --no-deps -e . --global-option=--debug
+   $ cmake --preset profile
+   $ cmake --build --preset profile
+   $ ctest --preset profile
 
-To remove old build products that might conflict when re-compiling CCL, run
+To remove all local build directories and generated SWIG artifacts before a
+clean rebuild, run:
 
 .. code-block:: bash
 
-   $ python setup.py clean
+   $ make distclean
 
 
 C-layer Dependencies and Requirements
 =====================================
 
-CCL has several C dependencies. The ``CMake`` build will download and
-compile these automatically if they are not present on your system. However,
-if you do have them installed locally in a spot accessible to ``CMake``, the
-local versions will be used.
+CCL has several C build dependencies. Developer editable installs and direct
+CMake builds default to ``CCL_DOWNLOAD_DEPS=OFF`` so missing local or Conda
+libraries fail fast instead of downloading sources unexpectedly; non-editable
+package and wheel builds enable ``-DCCL_DOWNLOAD_DEPS=ON`` automatically to
+build GSL and FFTW from source when they are not present on the system.
 
 These dependencies are
 
+* `CMake <https://cmake.org/>`_, version 3.22 or above
 * GNU Scientific Library `GSL <https://www.gnu.org/software/gsl/>`_, version 2.1 or above
 * `FFTW3 <http://www.fftw.org/>`_ version 3.1 or above
-* `SWIG <http://www.swig.org/>`_
+* `SWIG <http://www.swig.org/>`_, version 4.0 or above
 
 
 Uninstalling ``CCL`` in Developer Mode
