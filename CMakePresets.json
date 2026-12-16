@@ -11,7 +11,8 @@
       "hidden": true,
       "cacheVariables": {
         "CCL_BUILD_PYTHON": "ON",
-        "BUILD_TESTING": "ON"
+        "BUILD_TESTING": "ON",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
       }
     },
     {

@@ -114,6 +114,9 @@ endif()
 check_c_compiler_flag(-fno-common CCL_HAS_FNO_COMMON)
 check_c_compiler_flag(-fno-omit-frame-pointer CCL_HAS_FNO_OMIT_FP)
 check_c_compiler_flag(-mno-omit-leaf-frame-pointer CCL_HAS_MNO_OMIT_LEAF_FP)
+if(UNIX AND NOT APPLE)
+    check_linker_flag(C "-Wl,--build-id=sha1" CCL_HAS_BUILD_ID)
+endif()
 
 add_library(ccl_compile_settings INTERFACE)
 target_compile_options(ccl_compile_settings INTERFACE
@@ -128,6 +131,11 @@ target_compile_options(ccl_compile_settings INTERFACE
 target_compile_definitions(ccl_compile_settings INTERFACE
     $<$<CONFIG:Release,RelWithDebInfo>:NDEBUG>
 )
+if(UNIX AND NOT APPLE AND CCL_HAS_BUILD_ID)
+    target_link_options(ccl_compile_settings INTERFACE
+        $<$<CONFIG:RelWithDebInfo,Debug>:-Wl,--build-id=sha1>
+    )
+endif()
 
 if(APPLE)
     find_program(CCL_DSYMUTIL dsymutil)
@@ -172,7 +180,7 @@ endif()
 
 add_library(ccl SHARED)
 add_library(ccl::ccl ALIAS ccl)
-target_link_libraries(ccl PUBLIC objlib)
+target_link_libraries(ccl PUBLIC objlib PRIVATE ccl_compile_settings)
 set_target_properties(ccl PROPERTIES
     VERSION ${PROJECT_VERSION}
     SOVERSION ${PROJECT_VERSION_MAJOR}

@@ -74,3 +74,9 @@ benchmarks/test_ssc_terasawa_accuracy.py
 
 # Ignore editor workspace settings
 .vscode/
+
+# Ignore profiling recordings and output
+.profiles/
+*.trace
+perf.data
+perf.data.old

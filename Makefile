@@ -9,7 +9,10 @@ define configure_and_build
 			-DCMAKE_BUILD_TYPE=$(2) \
 			-DCCL_BUILD_PYTHON=ON \
 			-DBUILD_TESTING=ON \
+			-DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
 			-DPython3_EXECUTABLE="$(PYTHON_EXE)"; \
+	elif [ ! -f $(1)/compile_commands.json ]; then \
+		cmake -S . -B $(1) -DCMAKE_EXPORT_COMPILE_COMMANDS=ON; \
 	fi
 	cmake --build $(1) --parallel
 endef
@@ -22,8 +25,8 @@ endef
 
 .DEFAULT_GOAL := help
 .PHONY: help install build-release build-profile build-debug build-all \
-	use-release use-profile use-debug status lint test-c test benchmarks \
-	check test-build clean distclean
+	use-release use-profile use-debug status lint list-c test-c test \
+	benchmarks check profile-c profile-py test-build clean distclean
 
 help: ## Show this help message
 	@echo "CCL development targets (run inside the activated conda environment"
@@ -84,8 +87,8 @@ status: ## Show active pyccl symlink target and existing build directories
 lint: ## Run flake8 with the project configuration
 	$(PYTHON) -m flake8 --config .flake8
 
-test-c: ## Build and run CTest in the active build directory (override with BUILD_DIR=...)
-	@dir="$(BUILD_DIR)"; \
+define prepare_c_test_build
+	dir="$(BUILD_DIR)"; \
 	if [ -z "$$dir" ]; then \
 		if [ -L pyccl/_ccllib.so ]; then \
 			case "$$(readlink pyccl/_ccllib.so)" in \
@@ -97,18 +100,34 @@ test-c: ## Build and run CTest in the active build directory (override with BUIL
 			dir="build/release"; \
 		fi; \
 	fi; \
-	echo "Running C tests in $$dir"; \
 	case "$$dir" in \
 		build/release) $(MAKE) --no-print-directory build-release ;; \
 		build/relwithdebinfo) $(MAKE) --no-print-directory build-profile ;; \
 		build/debug) $(MAKE) --no-print-directory build-debug ;; \
 		*) \
 			if [ ! -f "$$dir/CMakeCache.txt" ]; then \
-				cmake -S . -B "$$dir" -DBUILD_TESTING=ON; \
+				cmake -S . -B "$$dir" -DBUILD_TESTING=ON \
+					-DCMAKE_EXPORT_COMPILE_COMMANDS=ON || exit $$?; \
+			elif [ ! -f "$$dir/compile_commands.json" ]; then \
+				cmake -S . -B "$$dir" \
+					-DCMAKE_EXPORT_COMPILE_COMMANDS=ON || exit $$?; \
 			fi; \
 			cmake --build "$$dir" --parallel ;; \
-	esac; \
-	ctest --test-dir "$$dir" --output-on-failure
+	esac || exit $$?;
+endef
+
+list-c: ## Build (if needed) and list all C suite:test IDs
+	+@$(prepare_c_test_build) \
+	"$$dir/check_ccl" --list
+
+test-c: ## Build and run C tests in the active build directory (override with BUILD_DIR=... or CHECK_ARGS=...)
+	+@$(prepare_c_test_build) \
+	echo "Running C tests in $$dir"; \
+	if [ -n "$(CHECK_ARGS)" ]; then \
+		"$$dir/check_ccl" $(CHECK_ARGS); \
+	else \
+		ctest --test-dir "$$dir" --output-on-failure; \
+	fi
 
 test: ## Run the Python unit tests (pytest pyccl); requires 'make install'
 	$(PYTHON) -m pytest -vv pyccl
@@ -117,6 +136,20 @@ benchmarks: ## Run the benchmark suite (pytest benchmarks); requires 'make insta
 	$(PYTHON) -m pytest -vv benchmarks
 
 check: lint test-c test benchmarks ## Run everything CI runs: lint, C tests, unit tests, benchmarks
+
+profile-c: ## Profile one C test into .profiles/ (TEST=suite:test [PROFILE_ARGS=...])
+	@if [ -z "$(TEST)" ]; then \
+		echo "Usage: make profile-c TEST=suite:test [PROFILE_ARGS=\"--repeat 10 --threads 2\"]" >&2; \
+		exit 2; \
+	fi
+	$(PYTHON) scripts/profile_ccl.py c-test --test "$(TEST)" $(PROFILE_ARGS)
+
+profile-py: ## Profile a Python script into .profiles/ (SCRIPT="path/to/script.py [args]" [PROFILE_ARGS=...])
+	@if [ -z "$(SCRIPT)" ]; then \
+		echo "Usage: make profile-py SCRIPT=\"benchmarks/test_timing.py\" [PROFILE_ARGS=\"--threads 2\"]" >&2; \
+		exit 2; \
+	fi
+	$(PYTHON) scripts/profile_ccl.py python $(PROFILE_ARGS) -- $(SCRIPT)
 
 test-build: clean ## Build sdist+wheel, run twine check, install the wheel into a throwaway venv
 	@echo "Testing package build..."
