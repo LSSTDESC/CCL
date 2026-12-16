@@ -176,7 +176,7 @@ jobs:
       - name: Verify distribution artifacts match VERSION
         env:
           EXPECTED_VERSION: ${{ needs.validate_version.outputs.version }}
-        run: |
+        run: &verify_dist_script |
           python3 - <<'PY'
           from email.parser import Parser
           import os
@@ -271,72 +271,7 @@ jobs:
       - name: Verify distribution artifacts match VERSION
         env:
           EXPECTED_VERSION: ${{ needs.validate_version.outputs.version }}
-        run: |
-          python3 - <<'PY'
-          from email.parser import Parser
-          import os
-          from pathlib import Path
-          import sys
-          import tarfile
-          import zipfile
-
-          expected = os.environ["EXPECTED_VERSION"]
-          dist = Path("dist")
-          all_files = sorted(p for p in dist.iterdir() if p.is_file())
-          sdists = sorted(dist.glob("*.tar.gz"))
-          wheels = sorted(dist.glob("*.whl"))
-
-          if set(all_files) != (set(sdists) | set(wheels)):
-              sys.exit(f"ERROR: Unexpected files in dist/: {all_files}")
-
-          expected_sdist = dist / f"pyccl-{expected}.tar.gz"
-          if sdists != [expected_sdist]:
-              sys.exit(
-                  f"ERROR: Expected [{expected_sdist}], got sdists={sdists}"
-              )
-
-          version_member = f"pyccl-{expected}/VERSION"
-          with tarfile.open(expected_sdist, "r:gz") as tf:
-              try:
-                  extracted = tf.extractfile(version_member)
-              except KeyError:
-                  extracted = None
-              if extracted is None:
-                  sys.exit(
-                      f"ERROR: {expected_sdist} is missing {version_member}"
-                  )
-              sdist_version = extracted.read().decode("utf-8").strip()
-              if sdist_version != expected:
-                  sys.exit(
-                      f"ERROR: {version_member} has {sdist_version!r}, "
-                      f"expected {expected!r}"
-                  )
-
-          if not wheels:
-              sys.exit("ERROR: No wheels found in dist/.")
-
-          meta_member = f"pyccl-{expected}.dist-info/METADATA"
-          for whl in wheels:
-              if not whl.name.startswith(f"pyccl-{expected}-"):
-                  sys.exit(
-                      f"ERROR: Wheel {whl.name} does not match {expected}"
-                  )
-              with zipfile.ZipFile(whl) as zf:
-                  if meta_member not in zf.namelist():
-                      sys.exit(f"ERROR: {whl.name} is missing {meta_member}")
-                  meta_text = zf.read(meta_member).decode("utf-8")
-                  parsed = Parser().parsestr(meta_text)
-                  if parsed.get("Version") != expected:
-                      sys.exit(
-                          f"ERROR: {whl.name} METADATA Version="
-                          f"{parsed.get('Version')!r}, expected {expected!r}"
-                      )
-
-          print(
-              f"Verified {expected_sdist.name} and {len(wheels)} wheels "
-              f"for version {expected}."
-          )
-          PY
+        run: *verify_dist_script
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
