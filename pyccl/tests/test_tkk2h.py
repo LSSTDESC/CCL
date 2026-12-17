@@ -1,3 +1,5 @@
+from itertools import product
+
 import numpy as np
 import pytest
 import pyccl as ccl
@@ -324,3 +326,53 @@ def test_tkk2h_13_errors(pars):
                                             prof12_2pt=pars['cv12'],
                                             prof34_2pt=pars['cv34'],
                                             p_of_k_a=pars['p_of_k_a'])
+
+
+@pytest.mark.parametrize("concentrations", [
+    (2., 4., 6., 8.),
+    (2., 2., 6., 8.),
+    (2., 4., 6., 6.),
+    (2., 2., 2., 2.),
+])
+def test_tkk2h_13_permutations(concentrations):
+    """Tests that the 2h13 trispectrum preserves permutation symmetry."""
+    hmc = ccl.halos.HMCalculator(
+        mass_function=HMF, halo_bias=HBF, mass_def=M200,
+    )
+    profiles = [
+        ccl.halos.HaloProfileNFW(
+            mass_def=M200,
+            concentration=ccl.halos.ConcentrationConstant(
+                c=c, mass_def=M200,
+            ),
+        )
+        for c in concentrations
+    ]
+
+    def trispectrum(p1, p2, p3, p4):
+        return ccl.halos.halomod_trispectrum_2h_13(
+            COSMO, hmc, KK, 0.7, p1,
+            prof2=p2, prof3=p3, prof4=p4,
+        )
+
+    reference = trispectrum(*profiles)
+
+    for swap12, swap34, swap_pairs in product(
+        (False, True), repeat=3,
+    ):
+        p1, p2, p3, p4 = profiles
+
+        if swap12:
+            p1, p2 = p2, p1
+        if swap34:
+            p3, p4 = p4, p3
+        if swap_pairs:
+            p1, p2, p3, p4 = p3, p4, p1, p2
+
+        result = trispectrum(p1, p2, p3, p4)
+        if swap_pairs:
+            result = result.T
+
+        np.testing.assert_allclose(
+            result, reference, rtol=1e-10, atol=0.,
+        )
