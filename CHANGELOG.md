@@ -20,6 +20,10 @@
   fewer such elements but does not remove them. Pass `'qag_quad'` for the
   previous values. The non-Limber method FKEM still uses `'qag_quad'` for its
   Limber integrals (#1334).
+- Fixed incorrect profile selection and axis ordering in
+  `halomod_trispectrum_2h_13`. Cross-tracer connected non-Gaussian
+  covariances computed with previous releases may be affected
+  (#1367, #1375).
 
 ## Build system
 - Require CMake 3.22 or newer (and SWIG 4.0 or newer when building Python

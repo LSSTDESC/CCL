@@ -772,7 +772,7 @@ def halomod_trispectrum_2h_13(cosmo, hmc, k, a, prof, *,
                               prof2=None, prof3=None, prof4=None,
                               prof12_2pt=None, prof34_2pt=None,
                               p_of_k_a=None):
-    """ Computes the "12" term of the isotropized halo model 2-halo trispectrum
+    """ Computes the "13" term of the isotropized halo model 2-halo trispectrum
     for four profiles :math:`u_{1,2}`, :math:`v_{1,2}` as
 
     .. math::
@@ -816,7 +816,7 @@ def halomod_trispectrum_2h_13(cosmo, hmc, k, a, prof, *,
             will be used, corresponding to the products of the means of each
             profile.
         prof34_2pt (:class:`~pyccl.halos.profiles_2pt.Profile2pt`):
-            same as `prof34_2pt` for `prof3` and `prof4`.
+            same as `prof12_2pt` for `prof3` and `prof4`.
         p_of_k_a (:class:`~pyccl.pk2d.Pk2D`): a `Pk2D` object to
             be used as the linear matter power spectrum. If `None`, the power
             spectrum stored within `cosmo` will be used.
@@ -892,9 +892,9 @@ def halomod_trispectrum_2h_13(cosmo, hmc, k, a, prof, *,
         elif prof4 == prof2:
             i4 = i2.T
         elif prof4 == prof3:
-            i4 = i3.T
+            i4 = i3
         else:
-            i4 = hmc.I_1_1(cosmo, k_use, aa, prof3)[:, None]
+            i4 = hmc.I_1_1(cosmo, k_use, aa, prof4)[:, None]
 
         if prof3 == prof4:
             i123 = i124
