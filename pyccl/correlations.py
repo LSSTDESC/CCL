@@ -444,10 +444,10 @@ def correlation_ab(cosmo, *, r_p: np.ndarray, z: np.ndarray,
                        denominator,
                        where=denominator > 0,
                        out=np.zeros(dndz))
-        wz /= np.trapz(wz, z)
+        wz /= np.trapezoid(wz, z)
         if np.ndim(xi) == 2:
             wz = wz.reshape((len(z), 1))
-        w = np.trapz(wz*xi, z, axis=0)
+        w = np.trapezoid(wz*xi, z, axis=0)
     else:
         w = xi[0]
     return w
