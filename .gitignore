@@ -37,6 +37,7 @@ examples/*.pdf
 *.pyc
 build/*
 dist/*
+.test-venv/
 tests/.ipynb_checkpoints/*
 examples/.ipynb_checkpoints/*
 examples/*.pdf
@@ -68,3 +69,8 @@ tests/benchmark/codes/.ipynb_checkpoints/*
 
 # notebook checkpoints
 benchmarks/data/codes/.ipynb_checkpoints/*
+benchmarks/test_ssc_terasawa_accuracy.py
+.ipynb_checkpoints/
+
+# Ignore editor workspace settings
+.vscode/

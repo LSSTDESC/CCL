@@ -19,6 +19,7 @@ NoneArr = np.array([])
 class IntegrationMethods(Enum):
     QAG_QUAD = "qag_quad"
     SPLINE = "spline"
+    QAGP = "qagp"
 
 
 class ExtrapolationMethods(Enum):
@@ -32,7 +33,8 @@ class ExtrapolationMethods(Enum):
 
 integ_types = {
     'qag_quad': lib.integration_qag_quad,
-    'spline': lib.integration_spline}
+    'spline': lib.integration_spline,
+    'qagp': lib.integration_qagp}
 
 extrap_types = {
     'none': lib.f1d_extrap_0,
@@ -392,6 +394,28 @@ def _vectorize_fn6(fn, fn_vec, cosmo, x1, x2, returns_status=True):
     # Check result and return
     check(status, cosmo_in)
     return f
+
+
+def loglin_spacing(logstart, xmin, xmax, num_log, num_lin):
+    """Create an array spaced first logarithmically, then linearly.
+
+    .. note::
+
+        The number of logarithmically spaced points used is ``num_log - 1``
+        because the first point of the linearly spaced points is the same as
+        the end point of the logarithmically spaced points.
+
+    .. code-block:: text
+
+        |=== num_log ==|   |============== num_lin ================|
+      --*-*--*---*-----*---*---*---*---*---*---*---*---*---*---*---*--> (axis)
+        ^                  ^                                       ^
+     logstart             xmin                                    xmax
+
+    """
+    log = np.geomspace(logstart, xmin, num_log-1, endpoint=False)
+    lin = np.linspace(xmin, xmax, num_lin)
+    return np.concatenate((log, lin))
 
 
 def get_pk_spline_nk(cosmo=None, spline_params=spline_params):

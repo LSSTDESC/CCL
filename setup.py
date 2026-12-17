@@ -1,110 +1,165 @@
-#!/usr/bin/env python
-from setuptools.command.build_py import build_py as _build
-from setuptools.command.develop import develop as _develop
-from distutils.command.clean import clean as _clean
-from setuptools import Distribution as _distribution
-from setuptools import setup, find_packages
-from subprocess import call
-from io import open
 import os
+import shlex
 import shutil
 import sys
+from subprocess import call
+
+from setuptools import Distribution as _distribution
+from setuptools import setup
+from setuptools.command.build_py import build_py as _build
 
 
-def _compile_ccl(debug=False):
-    call(["mkdir", "-p", "build"])
-    v = sys.version_info
-    cmd = ["cmake", "-H.", "-Bbuild",
-           "-DPYTHON_VERSION=%d.%d.%d" % (v.major, v.minor, v.micro)]
-    if debug:
-        cmd += ["-DCMAKE_BUILD_TYPE=Debug"]
+def _cache_matches(build_dir, expected_source, expected_python):
+    cache_path = os.path.join(build_dir, "CMakeCache.txt")
+    if not os.path.exists(cache_path):
+        return True
+    found = {}
+    with open(cache_path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            if line.startswith(("#", "//")) or "=" not in line:
+                continue
+            key_type, value = line.rstrip("\n").split("=", 1)
+            key = key_type.split(":", 1)[0]
+            if key in ("CMAKE_HOME_DIRECTORY", "Python3_EXECUTABLE"):
+                found[key] = value
+    if (
+        "CMAKE_HOME_DIRECTORY" not in found
+        or "Python3_EXECUTABLE" not in found
+    ):
+        return False
+    return (
+        os.path.realpath(found["CMAKE_HOME_DIRECTORY"])
+        == os.path.realpath(expected_source)
+        and os.path.abspath(found["Python3_EXECUTABLE"])
+        == os.path.abspath(expected_python)
+    )
+
+
+def _compile_ccl(
+    build_dir,
+    download_deps,
+    build_testing,
+    target=None,
+    forward_cmake_args=False,
+):
+    if not _cache_matches(build_dir, ".", sys.executable):
+        shutil.rmtree(build_dir)
+    os.makedirs(build_dir, exist_ok=True)
+    cmd = [
+        "cmake", "-S", ".", "-B", build_dir,
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DCCL_BUILD_PYTHON=ON",
+        f"-DCCL_DOWNLOAD_DEPS={'ON' if download_deps else 'OFF'}",
+        f"-DBUILD_TESTING={'ON' if build_testing else 'OFF'}",
+        f"-DPython3_EXECUTABLE={sys.executable}",
+    ]
+    if forward_cmake_args:
+        cmake_args = os.environ.get("CMAKE_ARGS", "")
+        if cmake_args:
+            cmd.extend(shlex.split(cmake_args))
     if call(cmd) != 0:
-        raise Exception(
+        raise RuntimeError(
             "Could not run CMake configuration. Make sure "
-            "CMake is installed !")
+            "CMake is installed !"
+        )
 
-    if call(["make", "-Cbuild", "_ccllib"]) != 0:
-        raise Exception("Could not build CCL")
+    build_cmd = ["cmake", "--build", build_dir, "--parallel"]
+    if target is not None:
+        build_cmd += ["--target", target]
+    if call(build_cmd) != 0:
+        raise RuntimeError("Could not build CCL")
 
-    # Finds the library under its different possible names
-    if os.path.exists("build/pyccl/_ccllib.so"):
-        call(["cp", "build/pyccl/_ccllib.so", "pyccl/"])
-    else:
-        raise Exception("Could not find wrapper shared library, "
-                        "compilation must have failed.")
-    if call(["cp", "build/pyccl/ccllib.py", "pyccl/"]) != 0:
-        raise Exception("Could not find python module, "
-                        "SWIG must have failed.")
+
+def _link_editable_outputs(build_dir):
+    for name in ("_ccllib.so", "ccllib.py"):
+        src = os.path.join(build_dir, "pyccl", name)
+        if not os.path.exists(src):
+            raise RuntimeError(
+                f"Could not find {name} in {build_dir}/pyccl; "
+                "compilation or SWIG must have failed."
+            )
+        dst = os.path.join("pyccl", name)
+        if os.path.lexists(dst):
+            os.unlink(dst)
+        os.symlink(os.path.relpath(src, "pyccl"), dst)
+
+
+def _copy_package_outputs(build_dir, dest_dir):
+    os.makedirs(dest_dir, exist_ok=True)
+    for name in ("_ccllib.so", "ccllib.py"):
+        src = os.path.join(build_dir, "pyccl", name)
+        if not os.path.exists(src):
+            raise RuntimeError(
+                f"Could not find {name} in {build_dir}/pyccl; "
+                "compilation or SWIG must have failed."
+            )
+        dst = os.path.join(dest_dir, name)
+        if os.path.lexists(dst):
+            os.unlink(dst)
+        shutil.copy2(src, dst)
 
 
 class Distribution(_distribution):
-    global_options = _distribution.global_options
-
-    global_options += [
-        ("debug", None, "Debug build"),
-    ]
-
-    def __init__(self, attr=None):
-        self.debug = False
-        super().__init__(attr)
+    def has_ext_modules(self):
+        return True
 
 
 class Build(_build):
     """Specialized Python source builder."""
 
+    def initialize_options(self):
+        super().initialize_options()
+        self.build_temp = None
+
+    def finalize_options(self):
+        super().finalize_options()
+        self.set_undefined_options(
+            "build",
+            ("build_temp", "build_temp"),
+        )
+
+    def find_package_modules(self, package, package_dir):
+        modules = super().find_package_modules(package, package_dir)
+        if not getattr(self, "editable_mode", False) and package == "pyccl":
+            modules = [
+                (pkg, mod, path)
+                for pkg, mod, path in modules
+                if mod != "ccllib"
+            ]
+        return modules
+
+    def find_data_files(self, package, src_dir):
+        files = super().find_data_files(package, src_dir)
+        if not getattr(self, "editable_mode", False) and package == "pyccl":
+            files = [f for f in files if f != "_ccllib.so"]
+        return files
+
     def run(self):
-        _compile_ccl(debug=self.distribution.debug)
-        _build.run(self)
+        if getattr(self, "editable_mode", False):
+            build_dir = os.path.join("build", "release")
+            _compile_ccl(
+                build_dir=build_dir,
+                download_deps=False,
+                build_testing=True,
+                target=None,
+            )
+            _link_editable_outputs(build_dir)
+            _build.run(self)
+        else:
+            _build.run(self)
+            _compile_ccl(
+                build_dir=self.build_temp,
+                download_deps=True,
+                build_testing=False,
+                target="ccllib",
+                forward_cmake_args=True,
+            )
+            dest_dir = os.path.join(self.build_lib, "pyccl")
+            _copy_package_outputs(self.build_temp, dest_dir)
+            self.byte_compile([os.path.join(dest_dir, "ccllib.py")])
 
-
-class Develop(_develop):
-    """Specialized Python develop mode."""
-    def run(self):
-        _compile_ccl(debug=self.distribution.debug)
-        _develop.run(self)
-
-
-class Clean(_clean):
-    """Remove the copied _ccllib.so"""
-    def run(self):
-        if os.path.isfile("pyccl/_ccllib.so"):
-            os.remove("pyccl/_ccllib.so")
-            print("Removed pyccl/_ccllib.so")
-        _clean.run(self)
-        shutil.rmtree("build")
-        print("Removed build.")
-
-
-# read the contents of the README file
-with open('README.md', encoding="utf-8") as f:
-    long_description = f.read()
 
 setup(
-    name="pyccl",
-    description="Library of validated cosmological functions.",
-    long_description=long_description,
-    long_description_content_type='text/markdown',
-    author="LSST DESC",
-    url="https://github.com/LSSTDESC/CCL",
-    packages=find_packages(),
-    provides=['pyccl'],
-    package_data={'pyccl': ['_ccllib.so', 'emulators/data/*.npz']},
-    include_package_data=True,
-    use_scm_version=True,
     distclass=Distribution,
-    python_requires='>=3.8',
-    setup_requires=['setuptools_scm'],
-    install_requires=['numpy'],
-    cmdclass={'build_py': Build, 'develop': Develop, 'clean': Clean},
-    classifiers=[
-        'Development Status :: 5 - Production/Stable',
-        'Intended Audience :: Science/Research',
-        'License :: OSI Approved :: BSD License',
-        'Operating System :: MacOS :: MacOS X',
-        'Operating System :: POSIX :: Linux',
-        'Programming Language :: C',
-        'Programming Language :: Python',
-        'Topic :: Scientific/Engineering :: Physics',
-        'Topic :: Scientific/Engineering :: Astronomy',
-    ]
+    cmdclass={'build_py': Build},
 )

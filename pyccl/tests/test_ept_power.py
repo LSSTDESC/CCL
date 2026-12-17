@@ -42,8 +42,10 @@ def test_ept_get_pk2d_smoke(tr1, tr2, bb, sub_lowk):
         sub_lowk=sub_lowk, cosmo=COSMO)
 
     will_warn = set([tr1, tr2]) == set(["TG", "TI"])
+    ccl.update_warning_verbosity('high')
     with pytest.warns(ccl.CCLWarning) if will_warn else nullcontext():
         pk = ptc.get_biased_pk2d(TRS[tr1], tracer2=t2, return_ia_bb=bb)
+    ccl.update_warning_verbosity('low')
     assert isinstance(pk, ccl.Pk2D)
 
 
@@ -60,6 +62,22 @@ def test_ept_get_pk2d_nl(nl):
         b1_pk_kind=nl, bk2_pk_kind=nl, ak2_pk_kind=nl, cosmo=COSMO)
     pk = ptc.get_biased_pk2d(TRS['TG'])
     assert isinstance(pk, ccl.Pk2D)
+
+
+def test_ept_b1_bk2_eq():
+    # Tests that pk templates for b1 and b_k2 are
+    # assigned correctly.
+    ptc = ccl.nl_pt.EulerianPTCalculator(
+        with_NC=True, with_IA=False,
+        b1_pk_kind='linear', bk2_pk_kind='linear')
+    ptc.update_ingredients(COSMO)
+    assert ptc.pk_bk is ptc.pk_b1
+
+    ptc = ccl.nl_pt.EulerianPTCalculator(
+        with_NC=True, with_IA=False,
+        b1_pk_kind='linear', bk2_pk_kind='pt')
+    ptc.update_ingredients(cosmo=COSMO)
+    assert not (ptc.pk_bk is ptc.pk_b1)
 
 
 @pytest.mark.parametrize('typ_nlin,typ_nloc', [('linear', 'nonlinear'),
@@ -116,9 +134,11 @@ def test_ept_deconstruction(kind):
     t2 = get_tr(tn2)
 
     is_nl = tn1 in ["b2", "bs", "bk2", "b3nl"]
-    is_g = tn2 in ["c1", "c2", "cdelta", 'ck']
+    is_g = tn2 in ["c1", "c2", "cdelta", "ck"]
+    ccl.update_warning_verbosity('high')
     with pytest.warns(ccl.CCLWarning) if is_nl and is_g else nullcontext():
         pk2 = ptc.get_biased_pk2d(t1, tracer2=t2)
+    ccl.update_warning_verbosity('low')
     if pk1 is None:
         assert pk2(0.5, 1.0, cosmo=COSMO) == 0.0
     else:
@@ -240,11 +260,13 @@ def test_ept_calculator_raises():
         ptc.get_pk2d_template('b1:b3')
 
     # Warning when computing IA-gal correlation
+    ccl.update_warning_verbosity('high')
     with pytest.warns(ccl.CCLWarning):
         ptc = ccl.nl_pt.EulerianPTCalculator(with_NC=True, with_IA=True,
                                              cosmo=COSMO)
         tg = ccl.nl_pt.PTNumberCountsTracer(b1=1.0, b2=1.0)
         ptc.get_biased_pk2d(tg, tracer2=TRS['TI'])
+    ccl.update_warning_verbosity('low')
 
 
 def test_ept_template_swap():

@@ -85,6 +85,45 @@ def test_background_a_interface(a, func):
             assert np.allclose(val1, val2)
 
 
+def test_background_age_of_universe():
+    # Check that the we get an age close to the one given in Planck18.
+    Ombh2, Omch2, h, n_s, sigma8 = 0.02234, 0.11907, 0.6766, 0.9671, 0.8083
+    Omega_c, Omega_b = Omch2 / h**2, Ombh2 / h**2
+    cosmoP18 = ccl.Cosmology(Omega_c=Omega_c, Omega_b=Omega_b, h=h,
+                             n_s=n_s, sigma8=sigma8)
+    T_P18 = 13.796
+    T_CCL = cosmoP18.age_of_universe(1)
+    assert np.allclose(T_CCL, T_P18, atol=0, rtol=1.5e-3)
+
+
+@pytest.mark.parametrize("Omega_k", [-0.1, -0.01, 0.0, 0.01, 0.1])
+def test_background_comoving_volume(Omega_k):
+    """Tests that comoving volume agrees with its integrated volume element."""
+    from scipy.integrate import quad
+
+    cosmo = ccl.CosmologyVanillaLCDM(Omega_k=Omega_k)
+    a_min = 0.4
+    V = cosmo.comoving_volume(a=a_min, solid_angle=1.0)
+    vdv = quad(cosmo.comoving_volume_element, a=a_min, b=1.0)[0]
+
+    assert np.allclose(vdv, V, atol=0, rtol=1e-7)
+
+
+@pytest.mark.parametrize('a', AVALS)
+def test_background_hubble_distance(a):
+    """Tests that the Hubble distance matches c*z/H0."""
+    val = ccl.hubble_distance(COSMO, a)
+    assert np.all(np.isfinite(val))
+    assert np.shape(val) == np.shape(a)
+
+    z = 1/np.asarray(a) - 1
+    val_expected = z * ccl.physical_constants.CLIGHT_HMPC / COSMO['h']
+    assert np.allclose(val, val_expected, atol=0, rtol=1e-10)
+
+    # The Cosmology method gives the same result
+    assert np.allclose(COSMO.hubble_distance(a), val, atol=0, rtol=0)
+
+
 @pytest.mark.parametrize('a', AVALS)
 @pytest.mark.parametrize('kind', [
     'matter',

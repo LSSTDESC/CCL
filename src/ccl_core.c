@@ -13,7 +13,6 @@
 
 #include "ccl.h"
 
-//
 // Macros for replacing relative paths
 #define EXPAND_STR(s) STRING(s)
 #define STRING(s) #s
@@ -39,6 +38,11 @@ const ccl_configuration default_config = {ccl_boltzmann_class, ccl_halofit};
  * specified
  */
 #define GSL_INTEGRATION_GAUSS_KRONROD_POINTS GSL_INTEG_GAUSS41
+
+/**
+ * Default number of equal initial intervals of QAGP in Limber integrals
+ */
+#define GSL_INTEGRATION_LIMBER_QAGP_NPANELS 8
 
 /**
  * Relative precision in sigma_R calculations
@@ -71,6 +75,7 @@ ccl_gsl_params ccl_user_gsl_params = {
   GSL_EPSREL,                          // INTEGRATION_EPSREL
   GSL_INTEGRATION_GAUSS_KRONROD_POINTS,// INTEGRATION_LIMBER_GAUSS_KRONROD_POINTS
   GSL_EPSREL,                          // INTEGRATION_LIMBER_EPSREL
+  GSL_INTEGRATION_LIMBER_QAGP_NPANELS, // INTEGRATION_LIMBER_QAGP_NPANELS
   GSL_EPSREL_DIST,                     // INTEGRATION_DISTANCE_EPSREL
   GSL_EPSREL_SIGMAR,                   // INTEGRATION_SIGMAR_EPSREL
   GSL_EPSREL_KNL,                      // INTEGRATION_KNL_EPSREL
@@ -85,6 +90,7 @@ ccl_gsl_params ccl_user_gsl_params = {
 #undef GSL_EPSREL
 #undef GSL_N_ITERATION
 #undef GSL_INTEGRATION_GAUSS_KRONROD_POINTS
+#undef GSL_INTEGRATION_LIMBER_QAGP_NPANELS
 #undef GSL_EPSREL_SIGMAR
 #undef GSL_EPSREL_KNL
 #undef GSL_EPSREL_DIST
@@ -144,7 +150,11 @@ ccl_spline_params ccl_user_spline_params = {
 
 ccl_physical_constants ccl_constants = {
   /**
-   * Lightspeed / H0 in units of Mpc/h (from CODATA 2014)
+   * Sidereal year (s/yr). [IERS2014 in J2000.0]
+   */
+  365.256363004 * 86400.,
+  /**
+   * Lightspeed / H0 in units of Mpc/h (from CODATA 2022)
    */
   2997.92458,
 
@@ -153,14 +163,15 @@ ccl_physical_constants ccl_constants = {
    */
   //6.6738e-11,  /(from PDG 2013) in m^3/Kg/s^2
   //6.67428e-11, // CLASS VALUE
-  6.67408e-11, // from CODATA 2014
+  6.67430e-11, // from CODATA 2022 
 
   /**
    * Solar mass in units of kg (from GSL)
    */
   //GSL_CONST_MKSA_SOLAR_MASS,
   //1.9885e30, //(from PDG 2015) in Kg
-  1.9884754153381438E+30, //from IAU 2015
+  //1.9884754153381438E+30, //from IAU 2015
+  1.988409871E+30, // From IAU 2015 compatible with CODATA 2022 - Newton's Gravitational constant
 
   /**
    * Mpc to meters (from PDG 2016 and using M_PI)
@@ -169,49 +180,39 @@ ccl_physical_constants ccl_constants = {
 
   /**
    * Rho critical in units of M_sun/h / (Mpc/h)^3
+   * Values compatible with CODATA 2022
    */
-  ((3*100*100)/(8*M_PI*6.67408e-11)) * (1000*1000*3.085677581491367399198952281E+22/1.9884754153381438E+30),
+  ((3*100*100)/(8*M_PI*6.67430e-11)) * (1000*1000*3.085677581491367399198952281E+22/1.988409871E+30),
 
   /**
    * Boltzmann constant in units of J/K
   */
   //GSL_CONST_MKSA_BOLTZMANN,
-  1.38064852E-23, //from CODATA 2014
+  1.380649E-23, //from CODATA 2022
 
   /**
    * Stefan-Boltzmann constant in units of kg/s^3 / K^4
    */
   //GSL_CONST_MKSA_STEFAN_BOLTZMANN_CONSTANT,
-  5.670367E-8, //from CODATA 2014
+  5.670374419E-8, //from CODATA 2022
 
   /**
    * Planck's constant in units kg m^2 / s
    */
   //GSL_CONST_MKSA_PLANCKS_CONSTANT_H,
-  6.626070040E-34, //from CODATA 2014
+  6.62607015E-34, //from CODATA 2022
 
   /**
    * The speed of light in m/s
    */
   //GSL_CONST_MKSA_SPEED_OF_LIGHT,
-  299792458.0, //from CODATA 2014
+  299792458.0, //from CODATA 2022
 
   /**
    * Electron volt to Joules convestion
    */
   //GSL_CONST_MKSA_ELECTRON_VOLT,
-  1.6021766208e-19,  //from CODATA 2014
-
-  /**
-   * Temperature of the CMB in K
-   */
-  2.725,
-  //2.7255, // CLASS value
-
-  /**
-   * T_ncdm, as taken from CLASS, explanatory.ini
-   */
-  0.71611,
+  1.602176634E-19,  //from CODATA 2022
 
   /**
    * neutrino mass splitting differences
@@ -243,6 +244,10 @@ computed_power, computed_sigma: store status of the computations
 */
 ccl_cosmology * ccl_cosmology_create(ccl_parameters params, ccl_configuration config)
 {
+  #ifndef USE_GSL_ERROR
+    gsl_set_error_handler_off();
+  #endif
+
   ccl_cosmology * cosmo = malloc(sizeof(ccl_cosmology));
   cosmo->params = params;
   cosmo->config = config;
@@ -390,10 +395,6 @@ ccl_parameters ccl_parameters_create(double Omega_c, double Omega_b, double Omeg
 				     int nz_mgrowth, double *zarr_mgrowth,
 				     double *dfarr_mgrowth, int *status)
 {
-  #ifndef USE_GSL_ERROR
-    gsl_set_error_handler_off();
-  #endif
-
   ccl_parameters params;
   // Initialize params
   params.m_nu = NULL;
@@ -555,6 +556,7 @@ void ccl_cosmology_free(ccl_cosmology * cosmo) {
     ccl_data_free(&cosmo->data);
   free(cosmo);
 }
+
 
 int ccl_get_pk_spline_na(ccl_cosmology *cosmo) {
   return cosmo->spline_params.A_SPLINE_NA_PK + cosmo->spline_params.A_SPLINE_NLOG_PK - 1;

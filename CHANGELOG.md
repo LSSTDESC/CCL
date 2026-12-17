@@ -1,5 +1,73 @@
 # Unreleased
 
+## Python library
+- Require Python 3.11 or newer (drop support for Python 3.10).
+- Added `pyccl.baryons.fedeli14.BaryonsFedeli14`, a baryonic halo model
+  based on [Fedeli (2014)](https://arxiv.org/abs/1401.2997),
+  including dark matter, gas and stellar components, diffuse gas,
+  and configurable numerical precision settings.
+- Added `BaryonsSPK`, a new optional `pyspk>=2.0.1`-backed baryonic suppression
+  wrapper with configurable SP(k) relation modes and out-of-bounds policies.
+- Added the `'qagp'` Limber integration method to `angular_cl`,
+  `angular_cl_cov_cNG` and `angular_cl_cov_SSC`, and its number of initial
+  intervals `gsl_params.INTEGRATION_LIMBER_QAGP_NPANELS` (#1334).
+- Changed the default Limber integration method from `'qag_quad'` to `'qagp'`
+  in `angular_cl` (`limber_integration_method`) and in `angular_cl_cov_cNG`
+  and `angular_cl_cov_SSC` (`integration_method`). With `'qag_quad'` the
+  result can be wrong at isolated multipoles without an error (#1313); at the
+  other multipoles the change is smaller than
+  `gsl_params.INTEGRATION_LIMBER_EPSREL`. For the covariances `'qagp'` has
+  fewer such elements but does not remove them. Pass `'qag_quad'` for the
+  previous values. The non-Limber method FKEM still uses `'qag_quad'` for its
+  Limber integrals (#1334).
+- Added `pyccl.pk_response.py`, which implements `resp_Pmm_hresponse()`, `resp_Pgm_darkemu()`, `resp_Pgg_darkemu()`.
+  These functions allow for the calculation of the super-survey modes responsible for super-sample covariance.
+
+
+## Build system
+- Require CMake 3.22 or newer (and SWIG 4.0 or newer when building Python
+  bindings with `-DCCL_BUILD_PYTHON=ON`), fail fast when GSL or FFTW are
+  missing unless `-DCCL_DOWNLOAD_DEPS=ON` is passed, and stop installing
+  `check_ccl` into `<prefix>/bin` (run C tests via `ctest` instead) (#1365).
+- Remove the legacy `setup.py develop` command and `--debug` global option;
+  add side-by-side `Release`, `RelWithDebInfo` (profiling), and `Debug`
+  developer builds (`CMakePresets.json` and `Makefile` `build-*`/`use-*`
+  targets) while isolating non-editable package builds in `Release` mode
+  (#1365).
+- Replace `setuptools_scm` with a single top-level `VERSION` file shared by
+  CMake, `pyproject.toml`, and Read the Docs, and gate PyPI release builds on
+  matching `vX.Y.Z` release tags and verified wheel/sdist metadata (#1365).
+- Forward `CMAKE_ARGS` in non-editable `setup.py` builds, honor target
+  `PREFIX` under `CONDA_BUILD=1`, and require OpenMP when `FORCE_OPENMP=ON` to
+  support direct `pip install` builds on `conda-forge` (#1365).
+
+# v3.1.2 Changes
+- Fixed dynamic versioning
+
+# v3.1.1 Changes
+- Update physical constants (#1196)
+- Fixed bug in Despali 2016 mass function (#1197)
+
+# v3.1 Changes
+- Docstring improvements (#1168, #1177, #1184).
+- Minor bugfixes (#1167, #1169, #1170, #1172, #1187, #1188).
+- DarkEmulator mass function (#1138).
+
+# v3.0.1 Changes
+- Fixed GSL integration segfault (#1155).
+- Added `to_dict` utility in cosmology class (#1160).
+
+## Python library
+- Documentation fixes (#1122).
+- Background calculations (#1149).
+- Bacco lbias (#1139).
+- Integration of N5K winners into CCL (#1092).
+- Non-Gaussian covariances (#869).
+- CI fixes (#1121, #1154).
+
+## C library
+- Fix GSL integration abort (#1155)
+
 # v3.0.0 Changes
 
 ## Python library

@@ -39,9 +39,11 @@ from .boltzmann import *
 from .baryons import *
 from .neutrinos import *
 from .emulators import *
-from ._nonlimber_FKEM import *
+from .nonlimber import *
 
 from . import halos
 from . import nl_pt
 
 from .cosmology import *
+
+from .pk_response import *
