@@ -332,6 +332,35 @@ def test_hod_central_only(ns_independent, fc):
 
 
 @pytest.mark.parametrize("ns_independent", [True, False])
+def test_hod_fourier_satellite(ns_independent):
+    """Tests that satellite Fourier values and shapes are consistent."""
+    cm = ccl.halos.ConcentrationDuffy08(mass_def="200m")
+    prof = ccl.halos.HaloProfileHOD(
+        mass_def="200m", concentration=cm,
+        ns_independent=ns_independent,
+        log10Mmin_0=12., log10M0_0=11.,
+        log10M1_0=13., fc_0=0.8,
+    )
+
+    smoke_assert_prof_real(prof, method="_fourier_satellite")
+
+    a = 1.
+    for k in (0.5, np.geomspace(0.01, 10., 8)):
+        for M in (1e13, np.array([1e12, 1e13, 1e14])):
+            central = prof._Nc(np.asarray(M), a) * prof._fc(a)
+            if np.ndim(k) != 0:
+                central = central[..., None]
+
+            expected = prof.fourier(COSMO, k, M, a) - central
+            actual = prof._fourier_satellite(COSMO, k, M, a)
+
+            assert np.shape(actual) == np.shape(expected)
+            np.testing.assert_allclose(
+                actual, expected, rtol=1e-12, atol=1e-14,
+            )
+
+
+@pytest.mark.parametrize("ns_independent", [True, False])
 def test_hod_combined_population(ns_independent):
     """Tests that central and satellite contributions combine correctly."""
     cm = ccl.halos.ConcentrationDuffy08(mass_def="200c")
