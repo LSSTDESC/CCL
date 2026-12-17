@@ -9,6 +9,7 @@ Submodules
 
    pyccl.baryons.baccoemu_baryons
    pyccl.baryons.baryons_base
+   pyccl.baryons.fedeli14
    pyccl.baryons.schneider15
    pyccl.baryons.spk
    pyccl.baryons.vandaalen19

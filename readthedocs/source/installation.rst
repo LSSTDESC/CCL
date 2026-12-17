@@ -190,7 +190,7 @@ Getting CMake
 
 The ``pip`` installation of CCL requires that ``CMake`` is installed on your
 system. ``CMake`` is available from package managers like ``apt-get`` and
-``homebrew``. You need version 3.2 or higher.
+``homebrew``. You need version 3.22 or higher.
 
 Ubuntu
 ------

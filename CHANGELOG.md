@@ -2,6 +2,10 @@
 
 ## Python library
 - Require Python 3.11 or newer (drop support for Python 3.10).
+- Added `pyccl.baryons.fedeli14.BaryonsFedeli14`, a baryonic halo model
+  based on [Fedeli (2014)](https://arxiv.org/abs/1401.2997),
+  including dark matter, gas and stellar components, diffuse gas,
+  and configurable numerical precision settings.
 - Added `BaryonsSPK`, a new optional `pyspk>=2.0.1`-backed baryonic suppression
   wrapper with configurable SP(k) relation modes and out-of-bounds policies.
 - Added the `'qagp'` Limber integration method to `angular_cl`,
@@ -19,6 +23,23 @@
 - Added `pyccl.pk_response.py`, which implements `resp_Pmm_hresponse()`, `resp_Pgm_darkemu()`, `resp_Pgg_darkemu()`.
   These functions allow for the calculation of the super-survey modes responsible for super-sample covariance.
 
+
+## Build system
+- Require CMake 3.22 or newer (and SWIG 4.0 or newer when building Python
+  bindings with `-DCCL_BUILD_PYTHON=ON`), fail fast when GSL or FFTW are
+  missing unless `-DCCL_DOWNLOAD_DEPS=ON` is passed, and stop installing
+  `check_ccl` into `<prefix>/bin` (run C tests via `ctest` instead) (#1365).
+- Remove the legacy `setup.py develop` command and `--debug` global option;
+  add side-by-side `Release`, `RelWithDebInfo` (profiling), and `Debug`
+  developer builds (`CMakePresets.json` and `Makefile` `build-*`/`use-*`
+  targets) while isolating non-editable package builds in `Release` mode
+  (#1365).
+- Replace `setuptools_scm` with a single top-level `VERSION` file shared by
+  CMake, `pyproject.toml`, and Read the Docs, and gate PyPI release builds on
+  matching `vX.Y.Z` release tags and verified wheel/sdist metadata (#1365).
+- Forward `CMAKE_ARGS` in non-editable `setup.py` builds, honor target
+  `PREFIX` under `CONDA_BUILD=1`, and require OpenMP when `FORCE_OPENMP=ON` to
+  support direct `pip install` builds on `conda-forge` (#1365).
 
 # v3.1.2 Changes
 - Fixed dynamic versioning

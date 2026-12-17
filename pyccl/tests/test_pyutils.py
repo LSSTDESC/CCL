@@ -1,8 +1,13 @@
+import re
 import pyccl as ccl
 
 
 def test_version():
-    # Check that dynamic versioning is working
+    # Check that package versioning produces a strict X.Y.Z release string
+    assert re.fullmatch(
+        r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)",
+        ccl.__version__,
+    )
     assert ccl.__version__ != '0.0.0'
 
 

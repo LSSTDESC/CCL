@@ -3,3 +3,5 @@ from .schneider15 import *
 from .baccoemu_baryons import *
 from .vandaalen19 import *
 from .spk import *
+
+from pyccl.baryons.fedeli14 import *
