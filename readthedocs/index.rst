@@ -37,6 +37,12 @@ The source code is available on github at https://github.com/LSSTDESC/CCL.
    source/reporting_bugs
 
 .. toctree::
+   :maxdepth: 2
+   :caption: Examples
+
+   notebooks/index
+
+.. toctree::
    :maxdepth: 1
    :caption: Developer Guide
    :name: devguide

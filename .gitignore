@@ -74,3 +74,4 @@ benchmarks/test_ssc_terasawa_accuracy.py
 
 # Ignore editor workspace settings
 .vscode/
+readthedocs/notebooks
