@@ -1,6 +1,10 @@
 # Unreleased
 
 ## Python library
+- Fixed equality, hashing and representation of `ConcentrationDuffy08`
+  to account for `fc_bar`. Halo-model cross-spectra between profiles with
+  different `fc_bar` values could be incorrect in previous releases.
+  Nonpositive and nonfinite `fc_bar` values now raise `ValueError` (#1366).
 - Require Python 3.11 or newer (drop support for Python 3.10).
 - Added `pyccl.baryons.fedeli14.BaryonsFedeli14`, a baryonic halo model
   based on [Fedeli (2014)](https://arxiv.org/abs/1401.2997),
