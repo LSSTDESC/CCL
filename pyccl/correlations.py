@@ -442,7 +442,8 @@ def correlation_ab(cosmo, *, r_p: np.ndarray, z: np.ndarray,
         denominator = cosmo_in.comoving_radial_distance(a) ** 2. * dchi_dz
         wz = np.divide(dndz * dndz2,
                        denominator,
-                       where=denominator > 0)
+                       where=denominator > 0,
+                       out=np.zeros(dndz))
         wz /= np.trapz(wz, z)
         if np.ndim(xi) == 2:
             wz = wz.reshape((len(z), 1))
