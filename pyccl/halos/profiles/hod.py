@@ -1,6 +1,7 @@
 __all__ = ("HaloProfileHOD",)
 
 import numpy as np
+from numpy.typing import ArrayLike, NDArray
 from scipy.special import sici, erf
 
 from . import HaloProfile
@@ -11,17 +12,45 @@ class HaloProfileHOD(HaloProfile):
     profile describing the number density of galaxies
     as a function of halo mass.
 
-    The parametrization for the mean profile is:
+    When satellites are conditional on the presence of a central
+    galaxy, the mean profile is:
 
     .. math::
        \\langle n_g(r)|M,a\\rangle = \\bar{N}_c(M,a)
-       \\left[f_c(a)+\\bar{N}_s(M,a) u_{\\rm sat}(r|M,a)\\right]
+       \\left[f_c(a)\\delta^{(3)}(\\mathbf{r})
+       +\\bar{N}_s(M,a)u_{\\rm sat}(r|M,a)\\right].
 
-    where :math:`\\bar{N}_c` and :math:`\\bar{N}_s` are the
-    mean number of central and satellite galaxies respectively,
-    :math:`f_c` is the observed fraction of central galaxies, and
-    :math:`u_{\\rm sat}(r|M,a)` is the distribution of satellites
-    as a function of distance to the halo centre.
+    When satellites are independent of central galaxies
+    (``ns_independent=True``), the mean profile is:
+
+    .. math::
+       \\langle n_g(r)|M,a\\rangle =
+       \\bar{N}_c(M,a)f_c(a)\\delta^{(3)}(\\mathbf{r})
+       +\\bar{N}_s(M,a)u_{\\rm sat}(r|M,a).
+
+    Here, :math:`\\bar{N}_c` and :math:`\\bar{N}_s` are the central
+    and satellite occupation functions, :math:`f_c` is the observed
+    fraction of central galaxies, :math:`\\delta^{(3)}` is the
+    three-dimensional Dirac delta, and :math:`u_{\\rm sat}(r|M,a)`
+    is the normalized spatial distribution of satellites.
+
+    At positive radii, the central contribution vanishes in the
+    real-space and projected profiles. Its contribution to the
+    mean enclosed projected profile is
+
+    .. math::
+       \\frac{f_c(a)\\bar{N}_c(M,a)}{\\pi R^2},
+
+    where :math:`R` is the comoving projected radius.
+
+    The singular central contribution at the origin is not
+    represented by pointwise real-space or projected evaluations.
+    These profiles should be evaluated at positive radii.
+
+    The real-space profile has units of comoving
+    :math:`{\\rm Mpc}^{-3}`, while the projected and mean enclosed
+    projected profiles have units of comoving :math:`{\\rm Mpc}^{-2}`.
+    The Fourier-space profile is dimensionless.
 
     These quantities are parametrized as follows:
 
@@ -297,20 +326,67 @@ class HaloProfileHOD(HaloProfile):
             prof = np.squeeze(prof, axis=0)
         return prof
 
-    def _real(self, cosmo, r, M, a):
+    def _real(
+            self, cosmo, r: ArrayLike, M: ArrayLike, a: float,
+    ) -> NDArray:
+        """Return the regular part of the real-space HOD profile."""
         r_use = np.atleast_1d(r)
         M_use = np.atleast_1d(M)
 
-        Nc = self._Nc(M_use, a)
         Ns = self._Ns(M_use, a)
-        fc = self._fc(a)
-        # NFW profile
-        ur = self._usat_real(cosmo, r_use, M_use, a)
+        if not self.ns_independent:
+            Ns = Ns * self._Nc(M_use, a)
 
-        if self.ns_independent:
-            prof = Nc[:, None] * fc + Ns[:, None] * ur
-        else:
-            prof = Nc[:, None] * (fc + Ns[:, None] * ur)
+        prof = Ns[:, None] * self._usat_real(
+            cosmo, r_use, M_use, a)
+
+        if np.ndim(r) == 0:
+            prof = np.squeeze(prof, axis=-1)
+        if np.ndim(M) == 0:
+            prof = np.squeeze(prof, axis=0)
+        return prof
+
+    def _fourier_satellite(
+            self, cosmo, k: ArrayLike, M: ArrayLike, a: float,
+    ) -> NDArray:
+        """Return the Fourier-space satellite contribution."""
+        k_use = np.atleast_1d(k)
+        M_use = np.atleast_1d(M)
+
+        Ns = self._Ns(M_use, a)
+        if not self.ns_independent:
+            Ns = Ns * self._Nc(M_use, a)
+
+        prof = Ns[:, None] * self._usat_fourier(
+            cosmo, k_use, M_use, a)
+
+        if np.ndim(k) == 0:
+            prof = np.squeeze(prof, axis=-1)
+        if np.ndim(M) == 0:
+            prof = np.squeeze(prof, axis=0)
+        return prof
+
+    def _projected(
+            self, cosmo, r: ArrayLike, M: ArrayLike, a: float,
+    ) -> NDArray:
+        """Return the projected satellite number density."""
+        return self._projected_fftlog_wrap(
+            cosmo, r, M, a, fourier=self._fourier_satellite)
+
+    def _cumul2d(
+            self, cosmo, r: ArrayLike, M: ArrayLike, a: float,
+    ) -> NDArray:
+        """Return the mean enclosed projected galaxy number density."""
+        r_use = np.atleast_1d(r)
+        M_use = np.atleast_1d(M)
+
+        prof = self._projected_fftlog_wrap(
+            cosmo, r_use, M_use, a, is_cumul2d=True,
+            fourier=self._fourier_satellite)
+
+        Nc = self._Nc(M_use, a)
+        fc = self._fc(a)
+        prof += (Nc * fc)[:, None] / (np.pi * r_use[None, :]**2)
 
         if np.ndim(r) == 0:
             prof = np.squeeze(prof, axis=-1)

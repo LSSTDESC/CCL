@@ -252,6 +252,8 @@ def test_hod_smoke():
     smoke_assert_prof_real(p, method='_usat_fourier')
     smoke_assert_prof_real(p, method='_fourier')
     smoke_assert_prof_real(p, method='_fourier_variance')
+    smoke_assert_prof_real(p, method='projected')
+    smoke_assert_prof_real(p, method='cumul2d')
     for n in ['log10Mmin_0', 'log10Mmin_p', 'log10M0_0', 'log10M0_p',
               'log10M1_0', 'log10M1_p', 'siglnM_0', 'siglnM_p',
               'fc_0', 'fc_p', 'alpha_0', 'alpha_p',
@@ -263,6 +265,7 @@ def test_hod_smoke():
 
 @pytest.mark.parametrize('real_prof', [True, False])
 def test_hod_ns_independent(real_prof):
+    """Tests that independent satellite occupations are handled correctly."""
     def func(prof):
         return prof._real if real_prof else prof._fourier
 
@@ -285,7 +288,10 @@ def test_hod_ns_independent(real_prof):
     # M == Mmin
     f1 = func(p1)(COSMO, 0.01, 1e12, 1.)
     f2 = func(p2)(COSMO, 0.01, 1e12, 1.)
-    assert np.allclose(2*f1, f2+0.5, rtol=0)
+    if real_prof:
+        assert np.allclose(2*f1, f2, rtol=0)
+    else:
+        assert np.allclose(2*f1, f2+0.5, rtol=0)
 
     if not real_prof:
         f1 = p1._fourier_variance(COSMO, 0.01, 1e10, 1)
@@ -294,6 +300,179 @@ def test_hod_ns_independent(real_prof):
 
     p1.update_parameters(ns_independent=True)
     assert p1.ns_independent is True
+
+
+@pytest.mark.parametrize("ns_independent", [True, False])
+@pytest.mark.parametrize("fc", [0.0, 0.5, 1.0])
+def test_hod_central_only(ns_independent, fc):
+    """Tests that central galaxies are treated as point contributions."""
+    cm = ccl.halos.ConcentrationDuffy08(mass_def="200c")
+    prof = ccl.halos.HaloProfileHOD(
+        mass_def="200c",
+        concentration=cm,
+        log10Mmin_0=12.,
+        log10M0_0=16.,
+        fc_0=fc,
+        ns_independent=ns_independent,
+    )
+
+    r = np.geomspace(0.01, 100., 5)
+    M = 1e14
+    a = 1.
+
+    np.testing.assert_allclose(
+        prof.real(COSMO, r, M, a), 0., atol=1e-12)
+    np.testing.assert_allclose(
+        prof.projected(COSMO, r, M, a), 0., atol=1e-12)
+    np.testing.assert_allclose(
+        prof.fourier(COSMO, r, M, a), fc, atol=1e-12)
+    np.testing.assert_allclose(
+        np.pi * r**2 * prof.cumul2d(COSMO, r, M, a),
+        fc, atol=1e-12)
+
+
+@pytest.mark.parametrize("ns_independent", [True, False])
+def test_hod_fourier_satellite(ns_independent):
+    """Tests that satellite Fourier values and shapes are consistent."""
+    cm = ccl.halos.ConcentrationDuffy08(mass_def="200m")
+    prof = ccl.halos.HaloProfileHOD(
+        mass_def="200m", concentration=cm,
+        ns_independent=ns_independent,
+        log10Mmin_0=12., log10M0_0=11.,
+        log10M1_0=13., fc_0=0.8,
+    )
+
+    smoke_assert_prof_real(prof, method="_fourier_satellite")
+
+    a = 1.
+    for k in (0.5, np.geomspace(0.01, 10., 8)):
+        for M in (1e13, np.array([1e12, 1e13, 1e14])):
+            central = prof._Nc(np.asarray(M), a) * prof._fc(a)
+            if np.ndim(k) != 0:
+                central = central[..., None]
+
+            expected = prof.fourier(COSMO, k, M, a) - central
+            actual = prof._fourier_satellite(COSMO, k, M, a)
+
+            assert np.shape(actual) == np.shape(expected)
+            np.testing.assert_allclose(
+                actual, expected, rtol=1e-12, atol=1e-14,
+            )
+
+
+@pytest.mark.parametrize("ns_independent", [True, False])
+def test_hod_combined_population(ns_independent):
+    """Tests that central and satellite contributions combine correctly."""
+    cm = ccl.halos.ConcentrationDuffy08(mass_def="200c")
+    prof = ccl.halos.HaloProfileHOD(
+        mass_def="200c", concentration=cm,
+        log10Mmin_0=13., log10M0_0=11., log10M1_0=13.,
+        fc_0=0., ns_independent=ns_independent,
+    )
+    r = np.geomspace(0.01, 10., 64)
+    M = 1e13
+    a = 1.
+
+    real = prof.real(COSMO, r, M, a)
+    fourier = prof.fourier(COSMO, r, M, a)
+    projected = prof.projected(COSMO, r, M, a)
+    cumulative = prof.cumul2d(COSMO, r, M, a)
+
+    prof.update_parameters(fc_0=0.8)
+
+    # At M = Mmin, the central occupation is 0.5.
+    central = 0.4
+
+    np.testing.assert_allclose(
+        prof.real(COSMO, r, M, a), real)
+    np.testing.assert_allclose(
+        prof.fourier(COSMO, r, M, a), fourier + central)
+    np.testing.assert_allclose(
+        prof.projected(COSMO, r, M, a), projected)
+    np.testing.assert_allclose(
+        prof.cumul2d(COSMO, r, M, a),
+        cumulative + central / (np.pi * r**2))
+
+
+@pytest.mark.parametrize("ns_independent", [True, False])
+@pytest.mark.parametrize("is_cumul2d", [True, False])
+def test_hod_satellite_projection(ns_independent, is_cumul2d):
+    """Tests that satellite projections retain their previous behavior."""
+    cm = ccl.halos.ConcentrationDuffy08(mass_def="200c")
+    prof = ccl.halos.HaloProfileHOD(
+        mass_def="200c", concentration=cm,
+        fc_0=0., ns_independent=ns_independent,
+    )
+    r = np.geomspace(0.01, 10., 64)
+    M = np.array([1e12, 1e13, 1e14])
+    a = 0.7
+
+    expected = prof._projected_fftlog_wrap(
+        COSMO, r, M, a, is_cumul2d=is_cumul2d)
+
+    method = prof.cumul2d if is_cumul2d else prof.projected
+
+    np.testing.assert_allclose(
+        method(COSMO, r, M, a), expected,
+        rtol=1e-12, atol=1e-14)
+
+
+@pytest.mark.parametrize("ns_independent", [True, False])
+def test_hod_real_normalization(ns_independent):
+    """Tests that the real profile integrates to the satellite count."""
+    from scipy.integrate import quad
+
+    cm = ccl.halos.ConcentrationDuffy08(mass_def="200c")
+    prof = ccl.halos.HaloProfileHOD(
+        mass_def="200c", concentration=cm,
+        log10Mmin_0=13., log10M0_0=11., log10M1_0=13.,
+        fc_0=0.8, bg_0=0.7, bmax_0=1.3,
+        ns_independent=ns_independent,
+    )
+    M = 1e13
+    a = 0.7
+
+    rmax = 1.3 * prof.mass_def.get_radius(COSMO, M, a) / a
+
+    integral, _ = quad(
+        lambda r: 4 * np.pi * r**2 * prof.real(COSMO, r, M, a),
+        0., rmax,
+    )
+
+    # The chosen HOD parameters give Nc = 0.5 and Ns = 0.99.
+    expected = 0.99 if ns_independent else 0.5 * 0.99
+
+    np.testing.assert_allclose(
+        integral, expected, rtol=1e-10, atol=0.)
+
+
+@pytest.mark.parametrize("ns_independent", [True, False])
+@pytest.mark.parametrize("a", [0.5, 0.75, 1.0])
+def test_hod_central_evolution(ns_independent, a):
+    """Tests that the central contribution follows completeness evolution."""
+    cm = ccl.halos.ConcentrationDuffy08(mass_def="200c")
+    prof = ccl.halos.HaloProfileHOD(
+        mass_def="200c", concentration=cm,
+        log10Mmin_0=13., log10M0_0=16.,
+        fc_0=0.8, fc_p=0.4, a_pivot=1.,
+        ns_independent=ns_independent,
+    )
+    M = 1e13
+    r = np.geomspace(0.01, 100., 5)
+
+    # At M = Mmin, Nc = 0.5.
+    expected = 0.5 * (0.8 + 0.4 * (a - 1.))
+
+    np.testing.assert_allclose(
+        prof.real(COSMO, r, M, a), 0., atol=1e-12)
+    np.testing.assert_allclose(
+        prof.projected(COSMO, r, M, a), 0., atol=1e-12)
+    np.testing.assert_allclose(
+        prof.fourier(COSMO, r, M, a), expected,
+        rtol=1e-12, atol=0.)
+    np.testing.assert_allclose(
+        np.pi * r**2 * prof.cumul2d(COSMO, r, M, a),
+        expected, rtol=1e-12, atol=0.)
 
 
 @pytest.mark.parametrize("ns_indep", [True, False])
@@ -739,3 +918,26 @@ def test_prefactor():
 
     p = ccl.halos.SatelliteShearHOD(concentration=cM, mass_def="200m")
     assert p.get_normalization(cosmo, 1., hmc=hmc) > 0
+
+
+@pytest.mark.parametrize("ns_independent", [True, False])
+@pytest.mark.parametrize("is_cumul2d", [True, False])
+def test_ia_projection_regression(ns_independent, is_cumul2d):
+    """Tests that HOD projection changes preserve IA profiles."""
+    cm = ccl.halos.ConcentrationDuffy08(mass_def="200m")
+    prof = ccl.halos.SatelliteShearHOD(
+        mass_def="200m", concentration=cm,
+        ns_independent=ns_independent,
+    )
+    r = np.geomspace(0.01, 10., 64)
+    M = np.array([1e12, 1e13, 1e14])
+    a = 0.7
+
+    expected = prof._projected_fftlog_wrap(
+        COSMO, r, M, a, is_cumul2d=is_cumul2d)
+
+    method = prof.cumul2d if is_cumul2d else prof.projected
+
+    np.testing.assert_allclose(
+        method(COSMO, r, M, a), expected,
+        rtol=1e-12, atol=1e-14)
