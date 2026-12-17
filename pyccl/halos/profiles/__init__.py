@@ -4,5 +4,6 @@ from .cib_shang12 import *
 from .einasto import *
 from .hernquist import *
 from .hod import *
+from .hod_zacharegkas25 import *
 from .ia import *
 from .pressure_gnfw import *
