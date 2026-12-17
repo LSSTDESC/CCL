@@ -1,4 +1,6 @@
 # Unreleased
+- Preserve built-in baryonic, modified-gravity, and power-spectrum emulator
+  configuration when writing and reading cosmology YAML files (#1325).
 
 ## Python library
 - Require Python 3.11 or newer (drop support for Python 3.10).
