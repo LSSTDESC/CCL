@@ -45,6 +45,8 @@
 - Add native C and Python profiling with Instruments on macOS and `perf` on
   Linux, C test listing, selection, and repetition, and compilation database
   export for developer builds.
+- Add a dense angular-spectrum timing benchmark with separate phase timings
+  and numerical comparison against saved spectra.
 
 # v3.1.2 Changes
 - Fixed dynamic versioning
