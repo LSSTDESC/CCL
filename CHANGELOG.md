@@ -41,6 +41,11 @@
   `PREFIX` under `CONDA_BUILD=1`, and require OpenMP when `FORCE_OPENMP=ON` to
   support direct `pip install` builds on `conda-forge` (#1365).
 
+## Developer tooling
+- Add native C and Python profiling with Instruments on macOS and `perf` on
+  Linux, C test listing, selection, and repetition, and compilation database
+  export for developer builds.
+
 # v3.1.2 Changes
 - Fixed dynamic versioning
 

@@ -244,6 +244,8 @@ void assert_dbl_compare(const char* cmp, double exp, double real, double tol, co
 
 #ifdef CTEST_MAIN
 
+#include <errno.h>
+#include <limits.h>
 #include <setjmp.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -265,6 +267,7 @@ static char ctest_errorbuffer[MSG_SIZE];
 static jmp_buf ctest_err;
 static int color_output = 1;
 static const char* suite_name;
+static const char* test_name;
 
 typedef int (*ctest_filter_func)(struct ctest*);
 
@@ -481,6 +484,25 @@ static int suite_filter(struct ctest* t) {
     return strncmp(suite_name, t->ssname, strlen(suite_name)) == 0;
 }
 
+static int test_filter(struct ctest* t) {
+    const char* separator = strchr(test_name, ':');
+    size_t length = (size_t)(separator - test_name);
+    return strlen(t->ssname) == length &&
+           strncmp(test_name, t->ssname, length) == 0 &&
+           strcmp(separator + 1, t->ttname) == 0;
+}
+
+static int ctest_usage(FILE* stream, const char* program) {
+    fprintf(stream, "Usage: %s [suite-prefix | --test suite:test] [--repeat N]\n"
+                    "       %s --list\n"
+                    "       %s --help\n"
+                    "No selection runs all tests; suite-prefix matches suite name prefixes.\n"
+                    "--list prints all suite:test IDs without running tests (including skipped tests).\n"
+                    "--test selects one exact ID; --repeat requires a positive integer (default 1).\n",
+                    program, program, program);
+    return 2;
+}
+
 static void color_print(const char* color, const char* text) {
     if (color_output)
         printf("%s%s" ANSI_NORMAL "\n", color, text);
@@ -518,17 +540,69 @@ int ctest_main(int argc, const char *argv[])
     static int num_ok = 0;
     static int num_fail = 0;
     static int num_skip = 0;
-    static int idx = 1;
+    static unsigned int idx = 1;
     static ctest_filter_func filter = suite_all;
+    static int iteration;
+    int list = 0;
+    int repeat = 1;
+    int repeat_seen = 0;
+
+    total = num_ok = num_fail = num_skip = 0;
+    idx = 1;
+    filter = suite_all;
+    suite_name = test_name = NULL;
+
+    if (argc == 2 && strcmp(argv[1], "--help") == 0) {
+        ctest_usage(stdout, argv[0]);
+        return 0;
+    }
+    for (int arg = 1; arg < argc; arg++) {
+        if (strcmp(argv[arg], "--list") == 0) {
+            if (argc != 2) {
+                fprintf(stderr, "--list must be used alone.\n");
+                return ctest_usage(stderr, argv[0]);
+            }
+            list = 1;
+        } else if (strcmp(argv[arg], "--test") == 0) {
+            if (suite_name || test_name || arg + 1 == argc) {
+                fprintf(stderr, "--test requires one suite:test ID and cannot be combined with another selection.\n");
+                return ctest_usage(stderr, argv[0]);
+            }
+            test_name = argv[++arg];
+            const char* separator = strchr(test_name, ':');
+            if (!separator || separator == test_name || !separator[1] || strchr(separator + 1, ':')) {
+                fprintf(stderr, "Invalid test ID '%s'; expected suite:test.\n", test_name);
+                return ctest_usage(stderr, argv[0]);
+            }
+            filter = test_filter;
+        } else if (strcmp(argv[arg], "--repeat") == 0) {
+            if (repeat_seen || arg + 1 == argc) {
+                fprintf(stderr, "--repeat requires one positive integer and may only be specified once.\n");
+                return ctest_usage(stderr, argv[0]);
+            }
+            const char* value = argv[++arg];
+            errno = 0;
+            long count = strtol(value, NULL, 10);
+            if (!value[0] || strspn(value, "0123456789") != strlen(value) ||
+                errno == ERANGE || count < 1 || count > INT_MAX) {
+                fprintf(stderr, "Invalid repeat count '%s'; expected an integer from 1 to %d.\n", value, INT_MAX);
+                return ctest_usage(stderr, argv[0]);
+            }
+            repeat = (int)count;
+            repeat_seen = 1;
+        } else if (argv[arg][0] == '-' || suite_name || test_name) {
+            fprintf(stderr, "Unexpected argument '%s'.\n", argv[arg]);
+            return ctest_usage(stderr, argv[0]);
+        } else {
+            suite_name = argv[arg];
+            filter = suite_filter;
+        }
+    }
 
 #ifdef CTEST_SEGFAULT
     signal(SIGSEGV, sighandler);
 #endif
 
-    if (argc == 2) {
-        suite_name = argv[1];
-        filter = suite_filter;
-    }
 #ifdef CTEST_NO_COLORS
     color_output = 0;
 #else
@@ -554,43 +628,56 @@ int ctest_main(int argc, const char *argv[])
     static struct ctest* test;
     for (test = ctest_begin; test != ctest_end; test++) {
         if (test == &CTEST_IMPL_TNAME(suite, test)) continue;
+        if (list) printf("%s:%s\n", test->ssname, test->ttname);
         if (filter(test)) total++;
     }
+    if (list) return 0;
+    if (test_name && total == 0) {
+        fprintf(stderr, "No test matches '%s'; use --list to see available IDs.\n", test_name);
+        return ctest_usage(stderr, argv[0]);
+    }
+    if (total > INT_MAX / repeat) {
+        fprintf(stderr, "Too many test repetitions; reduce --repeat.\n");
+        return ctest_usage(stderr, argv[0]);
+    }
+    total *= repeat;
 
-    for (test = ctest_begin; test != ctest_end; test++) {
-        if (test == &CTEST_IMPL_TNAME(suite, test)) continue;
-        if (filter(test)) {
-            ctest_errorbuffer[0] = 0;
-            ctest_errorsize = MSG_SIZE-1;
-            ctest_errormsg = ctest_errorbuffer;
-            printf("TEST %d/%d %s:%s ", idx, total, test->ssname, test->ttname);
-            fflush(stdout);
-            if (test->skip) {
-                color_print(ANSI_BYELLOW, "[SKIPPED]");
-                num_skip++;
-            } else {
-                int result = setjmp(ctest_err);
-                if (result == 0) {
-                    if (test->setup && *test->setup) (*test->setup)(test->data);
-                    if (test->data)
-                        test->run.unary(test->data);
-                    else
-                        test->run.nullary();
-                    if (test->teardown && *test->teardown) (*test->teardown)(test->data);
-                    // if we got here it's ok
-#ifdef CTEST_COLOR_OK
-                    color_print(ANSI_BGREEN, "[OK]");
-#else
-                    printf("[OK]\n");
-#endif
-                    num_ok++;
+    for (iteration = 0; iteration < repeat && total; iteration++) {
+        for (test = ctest_begin; test != ctest_end; test++) {
+            if (test == &CTEST_IMPL_TNAME(suite, test)) continue;
+            if (filter(test)) {
+                ctest_errorbuffer[0] = 0;
+                ctest_errorsize = MSG_SIZE-1;
+                ctest_errormsg = ctest_errorbuffer;
+                printf("TEST %u/%d %s:%s ", idx, total, test->ssname, test->ttname);
+                fflush(stdout);
+                if (test->skip) {
+                    color_print(ANSI_BYELLOW, "[SKIPPED]");
+                    num_skip++;
                 } else {
-                    color_print(ANSI_BRED, "[FAIL]");
-                    num_fail++;
+                    int result = setjmp(ctest_err);
+                    if (result == 0) {
+                        if (test->setup && *test->setup) (*test->setup)(test->data);
+                        if (test->data)
+                            test->run.unary(test->data);
+                        else
+                            test->run.nullary();
+                        if (test->teardown && *test->teardown) (*test->teardown)(test->data);
+                        // if we got here it's ok
+#ifdef CTEST_COLOR_OK
+                        color_print(ANSI_BGREEN, "[OK]");
+#else
+                        printf("[OK]\n");
+#endif
+                        num_ok++;
+                    } else {
+                        color_print(ANSI_BRED, "[FAIL]");
+                        num_fail++;
+                    }
+                    if (ctest_errorsize != MSG_SIZE-1) printf("%s", ctest_errorbuffer);
                 }
-                if (ctest_errorsize != MSG_SIZE-1) printf("%s", ctest_errorbuffer);
+                idx++;
             }
-            idx++;
         }
     }
     clock_t t2 = clock();
@@ -600,7 +687,7 @@ int ctest_main(int argc, const char *argv[])
     snprintf(results, sizeof(results), "RESULTS: %d tests (%d ok, %d failed, %d skipped) ran in %.1f ms",
              total, num_ok, num_fail, num_skip, (double)(t2 - t1)*1000.0/CLOCKS_PER_SEC);
     color_print(color, results);
-    return num_fail;
+    return num_fail ? EXIT_FAILURE : EXIT_SUCCESS;
 }
 
 #endif
@@ -610,4 +697,3 @@ int ctest_main(int argc, const char *argv[])
 #endif
 
 #endif
-

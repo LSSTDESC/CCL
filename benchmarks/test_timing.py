@@ -36,3 +36,7 @@ def test_timing():
     t_seconds = end - start
     print(end-start)
     assert t_seconds < 3.
+
+
+if __name__ == "__main__":
+    test_timing()
