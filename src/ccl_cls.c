@@ -14,8 +14,18 @@ typedef struct{
   ccl_cl_tracer_collection_t *trc1;
   ccl_cl_tracer_collection_t *trc2;
   ccl_f2d_t *psp;
+  int same_tracers;
   int *status;
 } integ_cl_par;
+
+typedef struct {
+  double pk;
+  double chi_lp;
+  double a_lp;
+  double pk_ratio;
+  int has_pk;
+  int has_shifted;
+} limber_eval;
 
 
 typedef struct{
@@ -77,10 +87,13 @@ static int get_k_interval(ccl_cosmology *cosmo,
   return *lkmax > *lkmin;
 }
 
+// Derivative mode requires a power spectrum and a per-node cache:
+// (psp, 0, &eval). To skip derivatives, pass (NULL, 1, NULL).
 static double transfer_limber_single(ccl_cl_tracer_t *tr, double l, double lk,
                                      double k, double chi_l, double a_l,
                                      ccl_cosmology *cosmo, ccl_f2d_t *psp,
                                      int ignore_jbes_deriv,
+                                     limber_eval *eval,
                                      int *status) {
   double dd = 0;
 
@@ -100,22 +113,26 @@ static double transfer_limber_single(ccl_cl_tracer_t *tr, double l, double lk,
     if(ignore_jbes_deriv)
       dd = 0;
     else {
-      // Compute chi_{l+1} and a_{l+1}
       double lp1h = l+0.5;
       double lp3h = l+1.5;
-      double chi_lp = lp3h/k;
-      double a_lp = ccl_scale_factor_of_chi(cosmo, chi_lp, status);
 
-      // Compute power spectrum ratio there
-      double pk_ratio = fabs(ccl_f2d_t_eval(psp, lk, a_lp, cosmo, status) /
-                             ccl_f2d_t_eval(psp, lk, a_l, cosmo, status));
+      // All derivative components share these values at this quadrature node.
+      if (!eval->has_shifted) {
+        eval->chi_lp = lp3h/k;
+        eval->a_lp = ccl_scale_factor_of_chi(cosmo, eval->chi_lp, status);
+        double pk_lp = ccl_f2d_t_eval(psp, lk, eval->a_lp, cosmo, status);
+        eval->pk = ccl_f2d_t_eval(psp, lk, a_l, cosmo, status);
+        eval->pk_ratio = fabs(pk_lp / eval->pk);
+        eval->has_pk = 1;
+        eval->has_shifted = 1;
+      }
 
       // Compute kernel and trasfer at chi_{l+1}
-      double w_p = ccl_cl_tracer_t_get_kernel(tr, chi_lp, status);
-      double t_p = ccl_cl_tracer_t_get_transfer(tr, lk,a_lp, status);
+      double w_p = ccl_cl_tracer_t_get_kernel(tr, eval->chi_lp, status);
+      double t_p = ccl_cl_tracer_t_get_transfer(tr, lk,eval->a_lp, status);
 
       // sqrt(2l+1/2l+3)
-      double sqell = sqrt(lp1h*pk_ratio/lp3h);
+      double sqell = sqrt(lp1h*eval->pk_ratio/lp3h);
       if (tr->der_bessel == 1)
         dd = l*w*t/lp1h-sqell*w_p*t_p;
       else //we assume der_bessel=2 here to avoid extra if clause
@@ -128,13 +145,14 @@ static double transfer_limber_single(ccl_cl_tracer_t *tr, double l, double lk,
 static double transfer_limber_wrap(double l,double lk, double k, double chi,
                                    double a, ccl_cl_tracer_collection_t *trc,
                                    ccl_cosmology *cosmo,ccl_f2d_t *psp,
-                                   int ignore_jbes_deriv, int *status) {
+                                   int ignore_jbes_deriv, limber_eval *eval,
+                                   int *status) {
   int itr;
   double transfer = 0;
 
   for (itr=0; itr < trc->n_tracers; itr++) {
     transfer += transfer_limber_single(
-      trc->ts[itr], l, lk, k, chi, a, cosmo, psp, ignore_jbes_deriv, status);
+      trc->ts[itr], l, lk, k, chi, a, cosmo, psp, ignore_jbes_deriv, eval, status);
     if (*status != 0)
       return -1;
   }
@@ -147,21 +165,26 @@ static double cl_integrand(double lk, void *params) {
   double k = exp(lk);
   double chi = (p->l+0.5)/k;
   double a = ccl_scale_factor_of_chi(p->cosmo, chi, p->status);
+  limber_eval eval = {0};
 
   d1 = transfer_limber_wrap(p->l, lk, k, chi, a, p->trc1,
-                            p->cosmo, p->psp, 0, p->status);
+                            p->cosmo, p->psp, 0, &eval, p->status);
   if (d1 == 0)
     return 0;
 
-  d2 = transfer_limber_wrap(p->l, lk, k, chi, a, p->trc2,
-                            p->cosmo, p->psp, 0, p->status);
+  if (p->same_tracers)
+    d2 = d1;
+  else
+    d2 = transfer_limber_wrap(p->l, lk, k, chi, a, p->trc2,
+                              p->cosmo, p->psp, 0, &eval, p->status);
 
   if (d2 == 0)
     return 0;
 
-  double pk = ccl_f2d_t_eval(p->psp, lk, a, p->cosmo, p->status);
+  if (!eval.has_pk)
+    eval.pk = ccl_f2d_t_eval(p->psp, lk, a, p->cosmo, p->status);
 
-  return k*pk*d1*d2;
+  return k*eval.pk*d1*d2;
 }
 
 static void integ_cls_limber_spline(ccl_cosmology *cosmo,
@@ -306,8 +329,14 @@ void ccl_angular_cls_limber(ccl_cosmology *cosmo,
     return;
   }
 
+  // Python autocorrelations use distinct wrappers around the same components.
+  int same_tracers = trc1->n_tracers == trc2->n_tracers;
+  for (int itr = 0; same_tracers && itr < trc1->n_tracers; itr++)
+    same_tracers = trc1->ts[itr] == trc2->ts[itr];
+
   #pragma omp parallel shared(cosmo, trc1, trc2, l_out, cl_out, \
-                              nl_out, status, psp, integration_method) \
+                              nl_out, status, psp, integration_method, \
+                              same_tracers) \
                        default(none)
   {
     int clastatus, lind;
@@ -323,6 +352,7 @@ void ccl_angular_cls_limber(ccl_cosmology *cosmo,
       ipar.trc1 = trc1;
       ipar.trc2 = trc2;
       ipar.psp = psp;
+      ipar.same_tracers = same_tracers;
       ipar.status = &clastatus;
     }
 
@@ -414,19 +444,19 @@ static double cov_integrand(double chi, void *params)
   double a = ccl_scale_factor_of_chi(p->cosmo, chi, p->status);
 
   d1 = transfer_limber_wrap(p->l1, lk1, k1, chi, a, p->trc1,
-                            p->cosmo, NULL, 1, p->status);
+                            p->cosmo, NULL, 1, NULL, p->status);
   if (d1 == 0)
     return 0;
   d2 = transfer_limber_wrap(p->l1, lk1, k1, chi, a, p->trc2,
-                            p->cosmo, NULL, 1, p->status);
+                            p->cosmo, NULL, 1, NULL, p->status);
   if (d2 == 0)
     return 0;
   d3 = transfer_limber_wrap(p->l2, lk2, k2, chi, a, p->trc3,
-                            p->cosmo, NULL, 1, p->status);
+                            p->cosmo, NULL, 1, NULL, p->status);
   if (d3 == 0)
     return 0;
   d4 = transfer_limber_wrap(p->l2, lk2, k2, chi, a, p->trc4,
-                            p->cosmo, NULL, 1, p->status);
+                            p->cosmo, NULL, 1, NULL, p->status);
   if (d4 == 0)
     return 0;
 

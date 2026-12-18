@@ -22,6 +22,97 @@ NN = np.exp(-(((ZZ - 0.5) / 0.1) ** 2))
 LENS = ccl.WeakLensingTracer(COSMO, dndz=(ZZ, NN))
 
 
+@pytest.mark.parametrize("method,custom_power,expected", [
+    ("qagp", False, [
+        [1.1064600295478878e-5, 1.631770169104822e-5,
+         7.331194734899791e-6, 1.0290266671591127e-7],
+        [1.551909783616579e-6, 4.303624918495929e-6,
+         2.419910745725241e-6, 3.7886801183193374e-8],
+        [-5.138546561465139e-10, 5.226387809872999e-8,
+         2.1272034971816502e-8, 2.6544075065525086e-10],
+    ]),
+    ("qagp", True, [
+        [4.7591235665809256e-7, 6.057300922740791e-8,
+         6.039053602990159e-9, 6.182143360779191e-10],
+        [1.0192395776869207e-7, 1.895084280708201e-8,
+         2.0014350573905136e-9, 2.0452621645825201e-10],
+        [2.875246102552024e-10, 1.5938877255679344e-10,
+         1.7760873530529503e-11, 1.82423640253089e-12],
+    ]),
+    ("qag_quad", False, [
+        [1.1064649624719934e-5, 1.6317614366986893e-5,
+         7.3311457519567005e-6, 1.0290309023055301e-7],
+        [1.5519020582854111e-6, 4.303632067043426e-6,
+         2.419913129306416e-6, 3.7886815274227106e-8],
+        [-5.137583296092778e-10, 5.226466102549572e-8,
+         2.1272227126827447e-8, 2.654427312230042e-10],
+    ]),
+    ("qag_quad", True, [
+        [4.7590921734466866e-7, 6.057338098494149e-8,
+         6.03901320819177e-9, 6.182101956337312e-10],
+        [1.0192372083331535e-7, 1.895085482225521e-8,
+         2.001436928941567e-9, 2.045263984121226e-10],
+        [2.8752581438061285e-10, 1.5939047561992594e-10,
+         1.7761043057938945e-11, 1.8242536283022784e-12],
+    ]),
+    ("spline", False, [
+        [1.1064592226693036e-5, 1.6317699163764407e-5,
+         7.331189433215962e-6, 1.029026100620912e-7],
+        [1.5518787663212342e-6, 4.303568363938521e-6,
+         2.4198762635582268e-6, 3.7886125477435325e-8],
+        [-5.138516485125577e-10, 5.2264109370693794e-8,
+         2.127209253218767e-8, 2.654411799909382e-10],
+    ]),
+    ("spline", True, [
+        [4.759120852181046e-7, 6.057302632134725e-8,
+         6.0390490470209134e-9, 6.182138264037401e-10],
+        [1.019214192847968e-7, 1.8950488067777546e-8,
+         2.0014053615694876e-9, 2.0452322223006994e-10],
+        [2.8752156510797235e-10, 1.593891118653298e-10,
+         1.776092665105831e-11, 1.8242417090778808e-12],
+    ]),
+])
+def test_cells_rsd_reference(method, custom_power, expected):
+    # Regression snapshots captured with the pre-reuse src/ccl_cls.c for the
+    # cosmology, tracer definitions, power inputs, and multipoles below.
+    # Rows are (first, first), (first, second), and (first, LENS); columns are
+    # ell = [2, 10, 100, 1000]. Reusing identical per-node evaluations must
+    # preserve the previous spectra across qagp, qag_quad, and spline modes.
+    first = ccl.NumberCountsTracer(
+        COSMO, has_rsd=True, dndz=(ZZ, NN), bias=(ZZ, np.sqrt(1 + ZZ))
+    )
+    second = ccl.NumberCountsTracer(
+        COSMO,
+        has_rsd=True,
+        dndz=(ZZ, np.exp(-((ZZ - 0.65) / 0.12) ** 2)),
+        bias=(ZZ, 1 + 0.4 * ZZ),
+    )
+    power = None
+    if custom_power:
+        power = ccl.Pk2D.from_function(
+            pkfunc=lambda k, a: np.log(a / k * (1 + 0.1 * a * k / (1 + k)))
+        )
+    ell = np.array([2.0, 10.0, 100.0, 1000.0])
+    pairs = [(first, first), (first, second), (first, LENS)]
+    spectra = [
+        ccl.angular_cl(
+            COSMO, t1, t2, ell, p_of_k_a=power,
+            limber_integration_method=method,
+        )
+        for t1, t2 in pairs
+    ]
+    np.testing.assert_allclose(spectra, expected, rtol=1e-8, atol=1e-18)
+
+    equivalent = ccl.NumberCountsTracer(
+        COSMO, has_rsd=True, dndz=(ZZ, NN), bias=(ZZ, np.sqrt(1 + ZZ))
+    )
+    cross = ccl.angular_cl(
+        COSMO, first, equivalent, ell, p_of_k_a=power,
+        limber_integration_method=method,
+    )
+    np.testing.assert_allclose(spectra[0], cross, rtol=1e-12, atol=1e-20)
+
+
 @pytest.mark.parametrize("p_of_k_a", [ccl.DEFAULT_POWER_SPECTRUM, PKA, None])
 def test_cells_smoke(p_of_k_a):
     # make a set of tracers to test with
