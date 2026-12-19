@@ -56,7 +56,6 @@ def test_fftlog_plaw(dim, mu, alpha):
     assert np.all(res < 1e-10)
 
 
-
 @pytest.mark.parametrize("dim,mu,plaw", [(2, 0, -1.2), (2, 2, -1.8),
                                          (3, 0, -1.8), (3, 2, -1.8)])
 def test_fftlog_gaussian(dim, mu, plaw):
@@ -87,6 +86,7 @@ def test_fftlog_gaussian(dim, mu, plaw):
         good = (r_arr > 0.01) & (r_arr < 3)
         res = np.fabs(fr_arr[good] / fr_pred(r_arr[good]) - 1)
         assert np.all(res < 1e-4)
+
 
 def test_fftlog_shapes():
     nk = 1024
