@@ -6,8 +6,102 @@ on:
   workflow_dispatch:
 
 jobs:
+  validate_version:
+    name: Validate version and release tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          # Full history and remote refs are needed for `git tag --points-at`
+          # and `git branch -r --contains HEAD` below.
+          fetch-depth: 0
+
+      - name: Validate VERSION and release metadata
+        id: check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          import re
+          import subprocess
+          import sys
+
+          SEMVER_RE = re.compile(
+              r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+          )
+
+          version_path = Path("VERSION")
+          if not version_path.is_file():
+              sys.exit("ERROR: VERSION file does not exist.")
+
+          version = version_path.read_text(encoding="utf-8").strip()
+          if not SEMVER_RE.fullmatch(version) or version == "0.0.0":
+              sys.exit(
+                  "ERROR: VERSION must be a single strict X.Y.Z line "
+                  f"(no leading zeros, not 0.0.0); got {version!r}."
+              )
+
+          event_name = os.environ["EVENT_NAME"]
+          if event_name == "release":
+              prerelease = os.environ.get("RELEASE_PRERELEASE", "").lower()
+              if prerelease != "false":
+                  sys.exit(
+                      "ERROR: Refusing to publish a GitHub pre-release "
+                      f"(prerelease={prerelease!r}) to PyPI."
+                  )
+
+              expected_tag = f"v{version}"
+              release_tag = os.environ.get("RELEASE_TAG", "")
+              if release_tag != expected_tag:
+                  sys.exit(
+                      f"ERROR: Release tag {release_tag!r} does not match "
+                      f"VERSION ({expected_tag!r})."
+                  )
+
+              tags_out = subprocess.check_output(
+                  ["git", "tag", "--points-at", "HEAD"], text=True
+              )
+              tags_at_head = {
+                  line.strip() for line in tags_out.splitlines() if line.strip()
+              }
+              if expected_tag not in tags_at_head:
+                  sys.exit(
+                      f"ERROR: Checked-out commit HEAD does not carry tag "
+                      f"{expected_tag!r} (tags at HEAD: {sorted(tags_at_head)})."
+                  )
+
+              branches_out = subprocess.check_output(
+                  ["git", "branch", "-r", "--contains", "HEAD"], text=True
+              )
+              allowed_branch = re.compile(r"origin/(master|releases/.+)")
+              matching_branches = [
+                  b.strip()
+                  for b in branches_out.splitlines()
+                  if allowed_branch.fullmatch(b.strip())
+              ]
+              if not matching_branches:
+                  sys.exit(
+                      "ERROR: Release commit HEAD is not reachable from "
+                      "origin/master or origin/releases/*."
+                  )
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"version={version}\n")
+
+          print(f"Validated VERSION={version} for event={event_name}.")
+          PY
+
   build_wheels:
     name: Build wheels on ${{ matrix.os }}
+    needs: [validate_version]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -21,8 +115,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
 
       - name: Build wheels
         uses: pypa/cibuildwheel@v3.3.1
@@ -37,18 +129,17 @@ jobs:
 
   build_sdist:
     name: Build source distribution
+    needs: [validate_version]
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
 
       - name: Setup Python
         uses: actions/setup-python@v6
         with:
-          python-version: "3.10"
+          python-version: "3.11"
 
       - name: Install build dependencies
         run: python -m pip install --upgrade pip build
@@ -64,7 +155,7 @@ jobs:
 
   publish_testpypi:
     name: Publish to TestPyPI
-    needs: [build_wheels, build_sdist]
+    needs: [validate_version, build_wheels, build_sdist]
     runs-on: ubuntu-latest
     if: github.event_name == 'workflow_dispatch'
     environment:
@@ -82,6 +173,76 @@ jobs:
           path: dist
           merge-multiple: true
 
+      - name: Verify distribution artifacts match VERSION
+        env:
+          EXPECTED_VERSION: ${{ needs.validate_version.outputs.version }}
+        run: &verify_dist_script |
+          python3 - <<'PY'
+          from email.parser import Parser
+          import os
+          from pathlib import Path
+          import sys
+          import tarfile
+          import zipfile
+
+          expected = os.environ["EXPECTED_VERSION"]
+          dist = Path("dist")
+          all_files = sorted(p for p in dist.iterdir() if p.is_file())
+          sdists = sorted(dist.glob("*.tar.gz"))
+          wheels = sorted(dist.glob("*.whl"))
+
+          if set(all_files) != (set(sdists) | set(wheels)):
+              sys.exit(f"ERROR: Unexpected files in dist/: {all_files}")
+
+          expected_sdist = dist / f"pyccl-{expected}.tar.gz"
+          if sdists != [expected_sdist]:
+              sys.exit(
+                  f"ERROR: Expected [{expected_sdist}], got sdists={sdists}"
+              )
+
+          version_member = f"pyccl-{expected}/VERSION"
+          with tarfile.open(expected_sdist, "r:gz") as tf:
+              try:
+                  extracted = tf.extractfile(version_member)
+              except KeyError:
+                  extracted = None
+              if extracted is None:
+                  sys.exit(
+                      f"ERROR: {expected_sdist} is missing {version_member}"
+                  )
+              sdist_version = extracted.read().decode("utf-8").strip()
+              if sdist_version != expected:
+                  sys.exit(
+                      f"ERROR: {version_member} has {sdist_version!r}, "
+                      f"expected {expected!r}"
+                  )
+
+          if not wheels:
+              sys.exit("ERROR: No wheels found in dist/.")
+
+          meta_member = f"pyccl-{expected}.dist-info/METADATA"
+          for whl in wheels:
+              if not whl.name.startswith(f"pyccl-{expected}-"):
+                  sys.exit(
+                      f"ERROR: Wheel {whl.name} does not match {expected}"
+                  )
+              with zipfile.ZipFile(whl) as zf:
+                  if meta_member not in zf.namelist():
+                      sys.exit(f"ERROR: {whl.name} is missing {meta_member}")
+                  meta_text = zf.read(meta_member).decode("utf-8")
+                  parsed = Parser().parsestr(meta_text)
+                  if parsed.get("Version") != expected:
+                      sys.exit(
+                          f"ERROR: {whl.name} METADATA Version="
+                          f"{parsed.get('Version')!r}, expected {expected!r}"
+                      )
+
+          print(
+              f"Verified {expected_sdist.name} and {len(wheels)} wheels "
+              f"for version {expected}."
+          )
+          PY
+
       - name: Publish to TestPyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
@@ -89,7 +250,7 @@ jobs:
 
   publish:
     name: Publish to PyPI
-    needs: [build_wheels, build_sdist]
+    needs: [validate_version, build_wheels, build_sdist]
     runs-on: ubuntu-latest
     if: github.event_name == 'release'
     environment:
@@ -106,6 +267,11 @@ jobs:
           pattern: cibw-*
           path: dist
           merge-multiple: true
+
+      - name: Verify distribution artifacts match VERSION
+        env:
+          EXPECTED_VERSION: ${{ needs.validate_version.outputs.version }}
+        run: *verify_dist_script
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1

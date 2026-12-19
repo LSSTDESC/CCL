@@ -1,11 +1,12 @@
 # CCL Development Environment Setup Guide
 
-Based on the project analysis, here's how to set up your shell session for CCL development:
+This guide explains how to set up a local shell environment for CCL development.
 
 ## Project Overview
-CCL (Core Cosmology Library) is a Python package with C/C++ extensions built using:
-- **Python 3.10+** with setuptools
-- **CMake** build system for C/C++ components
+
+CCL (Core Cosmology Library) is a Python package with C extensions built using:
+- **Python 3.11+** with setuptools
+- **CMake** build system for C components
 - **SWIG** for Python-C bindings
 - **GSL** (GNU Scientific Library) and **FFTW** dependencies
 - **pytest** for testing
@@ -24,56 +25,84 @@ For detailed instructions on setting up your development environment, testing, a
 
 ```bash
 # Create conda environment from the project specification
-conda env create -f .github/environment.yml
-conda activate test
+conda env create -n ccl-dev -f environment.yml
+conda activate ccl-dev
 
 # Install CCL in development mode
-pip install -v -e .
+pip install --no-build-isolation -v -e .
 ```
 
 ### Quick Development Cycle
 
 ```bash
-# Data cycle
-conda activate test
+# Development cycle
+conda activate ccl-dev
 # ... edit files ...
-pip install -v -e .  # Rebuild if C files changed
-flake8 pyccl/
+pip install --no-build-isolation -v -e .  # Rebuild if C, header, or SWIG files changed
+flake8 --config .flake8
 OMP_NUM_THREADS=2 pytest -vv pyccl
 ```
 
-## Updating dependencies
-
-
-To upgrade the project dependencies defined in [`.github/environment.yml`](.github/environment.yml):
+To also run the benchmark suite or C unit tests (matching CI):
 
 ```bash
-# Update the conda environment from the YAML (reinstalls pip entries too)
-conda env update -f .github/environment.yml --prune
+OMP_NUM_THREADS=2 pytest -vv benchmarks
 
-# Activate the environment (name is `test` by default in the YAML)
-conda activate test
+# C-level tests (reusing the editable build in build/release)
+cmake --build build/release --parallel
+ctest --test-dir build/release --output-on-failure
+```
+
+### Side-by-Side Release, Profiling, and Debug Builds
+
+Developer builds can coexist in three separate CMake build directories (`build/release/`, `build/relwithdebinfo/`, and `build/debug/`), each containing `libccl`, `check_ccl`, and the `pyccl` extension.
+An editable install (`make install`) builds `build/release/` and symlinks `pyccl/_ccllib.so` and `pyccl/ccllib.py` into it; you can switch `pyccl` between configurations without rebuilding the others:
+
+```bash
+make build-all       # Build release, profile (RelWithDebInfo), and debug side by side
+make use-profile     # Incrementally build and switch pyccl to build/relwithdebinfo
+make use-debug       # Incrementally build and switch pyccl to build/debug
+make use-release     # Incrementally build and switch pyccl back to build/release
+make status          # Show active pyccl symlink target and present build directories
+```
+
+Equivalent `CMakePresets.json` presets (`release`, `profile`, and `debug`) are also provided for direct CMake CLI and IDE usage (for example, `cmake --preset profile`, `cmake --build --preset profile`, and `ctest --preset profile`).
+
+### Makefile shortcuts
+
+Run `make` (or `make help`) to list the targets. They wrap the commands above and should be run inside the activated conda environment:
+
+- `make install`, `make lint`, `make test`, `make benchmarks`: editable install, flake8, `pytest pyccl`, `pytest benchmarks`.
+- `make build-release`, `make build-profile`, `make build-debug`, `make build-all`: configure (if needed) and incrementally build `build/release/`, `build/relwithdebinfo/`, and `build/debug/`.
+- `make use-release`, `make use-profile`, `make use-debug`, `make status`: incrementally build and repoint `pyccl/` symlinks to the selected configuration, or inspect the active build.
+- `make test-c`: build (if needed) and run `ctest` in the active build directory (defaults to `build/release`; override with `BUILD_DIR=...`).
+- `make check`: everything CI runs.
+- `make test-build`: build an isolated `Release` sdist/wheel without disturbing `build/{release,relwithdebinfo,debug}` or active `pyccl/` symlinks, run `twine check`, and test installing the wheel in a throwaway venv.
+- `make clean` removes packaging artifacts only; `make distclean` also removes `build/` and the generated `pyccl/_ccllib.so` and `pyccl/ccllib.py` (re-run `make install` afterwards).
+
+## Updating dependencies
+
+To update or repair the project dependencies defined in [`environment.yml`](environment.yml):
+
+```bash
+# Update/repair the conda environment from the YAML (runs pip install -U for pip entries too)
+conda env update -n ccl-dev -f environment.yml --prune
+
+# Activate the environment and reinstall CCL in editable mode
+conda activate ccl-dev
+pip install --no-build-isolation -v -e .
 ```
 
 - Notes:
-   - `--prune` removes packages that are no longer listed in the YAML.
-   - Re-running `env update` will also (re)install the `pip:`-listed packages from the YAML, but if you need to explicitly upgrade pip-installed packages afterwards, run:
+  - `--prune` removes packages that are not listed in `environment.yml`, including the editable `pyccl` install, so re-run `pip install --no-build-isolation -v -e .` afterward.
+  - `conda env update` automatically invokes `pip install -U` for every entry in the `pip:` block of `environment.yml`.
+  - Reminder: `pip`-installed packages come from PyPI or the specified VCS URLs and are unaffected by Conda channels; the YAML's `channels:` controls only Conda package resolution.
+
+If you prefer to recreate the environment from scratch:
 
 ```bash
-# Reinstall/upgrade pip packages listed in the YAML (example)
-pip install --upgrade classy isitgr \
-   'velocileptors @ git+https://github.com/sfschen/velocileptors' \
-   'baccoemu @ git+https://bitbucket.org/rangulo/baccoemu.git@master' \
-   MiraTitanHMFemulator dark_emulator colossus
+conda env remove -n ccl-dev
+conda env create -n ccl-dev -f environment.yml
+conda activate ccl-dev
+pip install --no-build-isolation -v -e .
 ```
-
-- If you prefer to recreate the environment from scratch:
-
-```bash
-conda env remove -n test
-conda env create -f .github/environment.yml
-conda activate test
-```
-
-- Reminder: pip-installed packages come from PyPI or the specified VCS URLs and are unaffected by conda channels; the YAML's `channels:` controls only conda package resolution.
-

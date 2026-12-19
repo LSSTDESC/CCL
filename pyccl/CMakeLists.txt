@@ -1,40 +1,39 @@
-#
-# Builds the python module
-#
-include(BuildSWIG)
+find_package(SWIG 4.0 REQUIRED)
 include(UseSWIG)
-#set (UseSWIG_TARGET_NAME_PREFERENCE STANDARD)
+find_package(Python3 REQUIRED COMPONENTS Interpreter Development.Module NumPy)
 
-find_package(PythonLibsNew ${PYTHON_VERSION})
-find_package(NumPy)
-include_directories(BEFORE ${PYTHON_INCLUDE_DIRS} ${NUMPY_INCLUDE_DIRS})
+set_source_files_properties(ccl.i PROPERTIES
+    USE_TARGET_INCLUDE_DIRECTORIES TRUE
+    USE_SWIG_DEPENDENCIES TRUE
+)
 
-# We also build a static library only for linking the python module
-add_library(ccl_static STATIC $<TARGET_OBJECTS:objlib>)
-target_link_libraries(ccl_static ${GSL_LIBRARIES} ${CLASS_LIBRARIES} ${FFTW_LIBRARIES} m)
-add_dependencies(ccl_static ccl)
+swig_add_library(ccllib
+    TYPE MODULE
+    LANGUAGE python
+    OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}"
+    SOURCES ccl.i
+)
 
-# Adds these extra depencies before building SWIG interface, to ensure that SWIG
-# will be built first if need, same goes for GSL (through ccl_static)
-set(SWIG_MODULE_ccllib_EXTRA_DEPS ccl_static)
-if(NOT SWIG_FOUND)
-  set(SWIG_MODULE_ccllib_EXTRA_DEPS ${SWIG_MODULE_ccllib_EXTRA_DEPS} SWIG)
+set_target_properties(ccllib PROPERTIES
+    C_STANDARD 99
+    C_STANDARD_REQUIRED ON
+    C_EXTENSIONS ON
+)
+
+# Link Python3 targets before objlib so virtualenv Python/NumPy headers
+# take precedence over Conda or system include directories.
+target_link_libraries(ccllib PRIVATE
+    Python3::Module
+    Python3::NumPy
+    objlib
+    ccl_compile_settings
+)
+
+# SWIG >= 4.4 triggers an int-conversion error in NumPy's import_array() on
+# GCC 14+ and Clang.
+check_c_compiler_flag(-Wno-error=int-conversion CCL_HAS_WNO_ERROR_INT_CONVERSION)
+if(CCL_HAS_WNO_ERROR_INT_CONVERSION)
+    target_compile_options(ccllib PRIVATE -Wno-error=int-conversion)
 endif()
 
-# Builds swig python module in place
-if(${CMAKE_VERSION} VERSION_LESS "3.8.0")
-  swig_add_module(ccllib python ccl.i)
-else()
-  swig_add_library(ccllib TYPE SHARED LANGUAGE python SOURCES ccl.i)
-endif()
-swig_link_libraries(ccllib ccl_static)
-
-# SWIG>=4.4 triggers int-conversion warning/error while calling numpy's import_array()
-# GCC 14+ and Clang both treat this as an error.
-target_compile_options(${SWIG_MODULE_ccllib_REAL_NAME} PRIVATE "-Wno-error=int-conversion")
-
-if(APPLE)
-    # On macOS, allow undefined symbols to be resolved at runtime by the Python interpreter.
-    set_target_properties(${SWIG_MODULE_ccllib_REAL_NAME} PROPERTIES LINK_FLAGS "-undefined dynamic_lookup")
-endif()
-set_target_properties(${SWIG_MODULE_ccllib_REAL_NAME} PROPERTIES SUFFIX .so)
+ccl_enable_macos_dsym(ccllib)
