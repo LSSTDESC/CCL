@@ -661,6 +661,26 @@ def test_HaloProfile_abstractmethods():
         ccl.halos.HaloProfile()
 
 
+@pytest.mark.parametrize("h", [0.5, 0.67, 0.7, 0.8, 1.0])
+def test_IA_gamma_I_radius_units(h):
+    """Tests that the minimum shear radius is converted to Mpc."""
+    cosmo = ccl.Cosmology(
+        Omega_c=0.25, Omega_b=0.05, h=h,
+        sigma8=0.8, n_s=0.96, transfer_function="bbks")
+    cM = ccl.halos.ConcentrationDuffy08(mass_def="200m")
+    p = ccl.halos.SatelliteShearHOD(
+        concentration=cM, mass_def="200m", a1h=0.0001, b=-2)
+
+    r_min = 0.06 / h
+    r = r_min * np.array([0.5, 1.0, 2.0])
+    rvir = 1.0
+
+    expected = 0.0001 / (r_min * np.array([1., 1., 2.]))**2
+
+    np.testing.assert_allclose(
+        p.gamma_I(cosmo, r, rvir), expected)
+
+
 def test_IA_update():
     cM = ccl.halos.ConcentrationDuffy08(mass_def="200m")
     p = ccl.halos.SatelliteShearHOD(concentration=cM, mass_def="200m")

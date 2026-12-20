@@ -327,7 +327,7 @@ class SatelliteShearHOD(HaloProfileHOD):
             return Nc*(1+Ns)
         return hmc.integrate_over_massfunc(integ, cosmo, a)
 
-    def gamma_I(self, r, r_vir):
+    def gamma_I(self, cosmo, r, r_vir):
         '''
         Returns the intrinsic satellite shear,
 
@@ -345,7 +345,8 @@ class SatelliteShearHOD(HaloProfileHOD):
             return self.a1h
         else:
             r_use = np.copy(np.atleast_1d(r))
-            r_use[r_use < 0.06] = 0.06
+            r_min = 0.06 / cosmo["h"]
+            r_use[r_use < r_min] = r_min
             if np.ndim(r_vir == 1):
                 r_vir = r_vir.reshape(len(r_vir), 1)
             # Do not output value higher than 0.3
@@ -369,7 +370,7 @@ class SatelliteShearHOD(HaloProfileHOD):
         rvir = self.mass_def.get_radius(cosmo, M_use, a) / a
         # Density profile from HOD class - truncated NFW
         u = self._usat_real(cosmo, r_use, M_use, a)
-        prof = self.gamma_I(r_use, rvir) * u
+        prof = self.gamma_I(cosmo, r_use, rvir) * u
 
         if np.ndim(r) == 0:
             prof = np.squeeze(prof, axis=-1)
