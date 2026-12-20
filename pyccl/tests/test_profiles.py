@@ -663,6 +663,7 @@ def test_HaloProfile_abstractmethods():
 
 @pytest.mark.parametrize("dtype", [int, float])
 def test_IA_gamma_I_radius_floor(dtype):
+    """Tests that the radius floor works for integer and float inputs."""
     cM = ccl.halos.ConcentrationDuffy08(mass_def="200m")
     p = ccl.halos.SatelliteShearHOD(
         concentration=cM, mass_def="200m", a1h=0.001, b=-2)
@@ -681,6 +682,7 @@ def test_IA_gamma_I_radius_floor(dtype):
 @pytest.mark.parametrize("rvir", [1.0, [1.0, 2.0],
                                   np.array([1.0, 2.0])])
 def test_IA_gamma_I_broadcasting(rvir):
+    """Tests that virial radius inputs are broadcast correctly."""
     cM = ccl.halos.ConcentrationDuffy08(mass_def="200m")
     p = ccl.halos.SatelliteShearHOD(
         concentration=cM, mass_def="200m", a1h=0.001, b=-2)
@@ -699,6 +701,7 @@ def test_IA_gamma_I_broadcasting(rvir):
 
 
 def test_IA_gamma_I_radial_grid():
+    """Tests that halo-dependent radial grids are handled correctly."""
     cM = ccl.halos.ConcentrationDuffy08(mass_def="200m")
     p = ccl.halos.SatelliteShearHOD(
         concentration=cM, mass_def="200m", a1h=0.001, b=-2)
@@ -715,6 +718,7 @@ def test_IA_gamma_I_radial_grid():
 
 
 def test_IA_gamma_I_saturation():
+    """Tests that the intrinsic shear is capped at 0.3."""
     cM = ccl.halos.ConcentrationDuffy08(mass_def="200m")
     p = ccl.halos.SatelliteShearHOD(
         concentration=cM, mass_def="200m", a1h=0.01, b=-2)
@@ -731,6 +735,7 @@ def test_IA_gamma_I_saturation():
     (0.5, 0.3),
 ])
 def test_IA_gamma_I_constant(a1h, expected):
+    """Tests that constant intrinsic shear respects the saturation limit."""
     cM = ccl.halos.ConcentrationDuffy08(mass_def="200m")
     p = ccl.halos.SatelliteShearHOD(
         concentration=cM, mass_def="200m", a1h=a1h, b=0)
