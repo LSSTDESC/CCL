@@ -56,6 +56,40 @@ def test_fftlog_plaw(dim, mu, alpha):
     assert np.all(res < 1e-10)
 
 
+@pytest.mark.parametrize("dim,mu,plaw", [(2, 0, -1.2), (2, 2, -1.8),
+                                         (3, 0, -1.8), (3, 2, -1.8)])
+def test_fftlog_gaussian(dim, mu, plaw):
+    """Tests the FFTLog output grid and normalization against an
+    analytical Gaussian transform."""
+    # The d-D Hankel transform of k^mu exp(-k^2/2) is
+    # r^mu exp(-r^2/2) / (2 pi)^{d/2}.
+    # Unlike a power law, this is not scale-free, so it also checks
+    # that the output grid is labelled correctly.
+    nk = 1024
+    k_arr = np.logspace(-4, 4, nk)
+    fk_arr = k_arr**mu * np.exp(-k_arr**2 / 2)
+
+    def fr_pred(r):
+        return r**mu * np.exp(-r**2 / 2) / (2 * np.pi)**(dim / 2)
+
+    r_arr, fr_arr = _fftlog_transform(k_arr, fk_arr, dim, mu, plaw)
+    good = (r_arr > 0.01) & (r_arr < 3)
+    res = np.fabs(fr_arr[good] / fr_pred(r_arr[good]) - 1)
+    assert np.all(res < 1e-4)
+
+    # general_fht, with spherical Bessel functions as used in CCL
+    if dim == 3:
+        r_arr, fr_arr = _fftlog_transform_general(k_arr,
+                                                  fk_arr * (k_arr**dim),
+                                                  mu,
+                                                  plaw + dim,
+                                                  1, 0.0, 0.0)
+        fr_arr /= 2 * np.pi**2
+        good = (r_arr > 0.01) & (r_arr < 3)
+        res = np.fabs(fr_arr[good] / fr_pred(r_arr[good]) - 1)
+        assert np.all(res < 1e-4)
+
+
 def test_fftlog_shapes():
     nk = 1024
     nt = 4
