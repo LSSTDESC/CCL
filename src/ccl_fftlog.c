@@ -291,7 +291,7 @@ static void fht(int npk, int N,
         for(int i = 0; i < N; i++)
           prefac_pk[i] = pow(k[i], dim/2-q);
 
-        /* Compute k's corresponding to input r's. After the reversal of b
+        /* Compute r's corresponding to input k's. After the reversal of b
          * below, b[n] holds the transform at r = (k0r0/k[0]) * exp((n+1)*L/N),
          * so the output grid starts one log-step above k0r0/k[0]
          * (equivalently, r[n] = kcrc/k[N-1-n], as in general_fht). */

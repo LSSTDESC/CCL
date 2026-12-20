@@ -59,6 +59,8 @@ def test_fftlog_plaw(dim, mu, alpha):
 @pytest.mark.parametrize("dim,mu,plaw", [(2, 0, -1.2), (2, 2, -1.8),
                                          (3, 0, -1.8), (3, 2, -1.8)])
 def test_fftlog_gaussian(dim, mu, plaw):
+    """Tests the FFTLog output grid and normalization against an
+    analytical Gaussian transform."""
     # The d-D Hankel transform of k^mu exp(-k^2/2) is
     # r^mu exp(-r^2/2) / (2 pi)^{d/2}.
     # Unlike a power law, this is not scale-free, so it also checks

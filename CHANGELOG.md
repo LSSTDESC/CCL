@@ -22,6 +22,11 @@
   Limber integrals (#1334).
 - Added `pyccl.pk_response.py`, which implements `resp_Pmm_hresponse()`, `resp_Pgm_darkemu()`, `resp_Pgg_darkemu()`.
   These functions allow for the calculation of the super-survey modes responsible for super-sample covariance.
+- Fixed a one-step offset in the output grid of the FFTLog transform
+  (`fht` in `src/ccl_fftlog.c`), which biased its results at the level of
+  the input log-spacing. This affects `correlation` (`method='fftlog'`),
+  `correlation_3d`, the RSD correlation multipoles, and halo profiles
+  computed with FFTLog (#1383).
 
 
 ## Build system
