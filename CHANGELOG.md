@@ -1,6 +1,12 @@
 # Unreleased
 
 ## Python library
+- Corrected the minimum satellite intrinsic shear radius in
+  `SatelliteShearHOD.gamma_I` from 0.06 Mpc to 0.06/h Mpc.
+  The method now requires a cosmology object as its first argument
+  after `self`: `gamma_I(cosmo, r, r_vir)`.
+  Regenerated the one-halo GI and II benchmarks and replaced the
+  benchmark notebook with a reproducible Python script (#1388).
 - Require Python 3.11 or newer (drop support for Python 3.10).
 - Added `pyccl.baryons.fedeli14.BaryonsFedeli14`, a baryonic halo model
   based on [Fedeli (2014)](https://arxiv.org/abs/1401.2997),
