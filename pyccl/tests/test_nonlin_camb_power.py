@@ -87,3 +87,36 @@ def test_nonlin_camb_baryonic_effects(linear_first):
         cosmo.linear_matter_power(k, a),
         dmo.linear_matter_power(k, a),
         rtol=1e-6, atol=0)
+
+
+def test_nonlin_camb_baryonic_effects_failure(monkeypatch):
+    """Check that a failed baryonic correction leaves no cached power."""
+    bar = ccl.baryons.BaryonsSchneider15()
+    kwargs = dict(
+        transfer_function="boltzmann_camb",
+        matter_power_spectrum="camb",
+        extra_parameters={"camb": {"halofit_version": "mead2020"}},
+    )
+    cosmo = ccl.CosmologyVanillaLCDM(**kwargs, baryonic_effects=bar)
+
+    def fail(self, cosmo, pk):
+        raise RuntimeError("Baryonic correction failed.")
+
+    with monkeypatch.context() as mp:
+        mp.setattr(type(bar), "_include_baryonic_effects", fail)
+
+        with pytest.raises(RuntimeError, match="Baryonic correction failed"):
+            cosmo.compute_linear_power()
+
+    assert not cosmo.has_linear_power
+    assert not cosmo.has_nonlin_power
+
+    # A subsequent successful calculation must apply the correction.
+    dmo = ccl.CosmologyVanillaLCDM(**kwargs)
+    a, lk, pk = dmo.get_nonlin_power().get_spline_arrays()
+    k = np.exp(lk)
+    expected = pk * bar.boost_factor(dmo, k, a)
+
+    np.testing.assert_allclose(
+        cosmo.nonlin_matter_power(k, a),
+        expected, rtol=1e-6, atol=0)
