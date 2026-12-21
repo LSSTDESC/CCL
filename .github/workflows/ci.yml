@@ -135,7 +135,6 @@ jobs:
 
       - name: Code coverage
         if: runner.os == 'Linux'
-        continue-on-error: true
         uses: coverallsapp/github-action@v2
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -149,7 +148,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Close parallel coverage build
-        continue-on-error: true
         uses: coverallsapp/github-action@v2
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
