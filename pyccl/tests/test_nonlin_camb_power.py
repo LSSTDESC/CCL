@@ -58,3 +58,32 @@ def test_nonlin_camb_power_raises():
     with pytest.raises(ccl.CCLError):
         ccl.CosmologyVanillaLCDM(transfer_function="boltzmann_class",
                                  matter_power_spectrum="camb")
+
+
+@pytest.mark.parametrize("linear_first", [False, True])
+def test_nonlin_camb_baryonic_effects(linear_first):
+    """Check that CAMB power receives baryonic corrections exactly once."""
+    bar = ccl.baryons.BaryonsSchneider15()
+    kwargs = dict(
+        transfer_function="boltzmann_camb",
+        matter_power_spectrum="camb",
+        extra_parameters={"camb": {"halofit_version": "mead2020"}},
+    )
+    dmo = ccl.CosmologyVanillaLCDM(**kwargs)
+    cosmo = ccl.CosmologyVanillaLCDM(**kwargs, baryonic_effects=bar)
+
+    if linear_first:
+        cosmo.compute_linear_power()
+
+    a, lk, pk = dmo.get_nonlin_power().get_spline_arrays()
+    k = np.exp(lk)
+    expected = pk * bar.boost_factor(dmo, k, a)
+
+    for _ in range(2):
+        actual = cosmo.nonlin_matter_power(k, a)
+        assert np.allclose(actual, expected, rtol=1e-6, atol=0)
+
+    assert np.allclose(
+        cosmo.linear_matter_power(k, a),
+        dmo.linear_matter_power(k, a),
+        rtol=1e-6, atol=0)

@@ -620,6 +620,17 @@ class Cosmology(CCLObject):
             return
         self._pk_lin[DEFAULT_POWER_SPECTRUM] = self._compute_linear_power()
 
+        # CAMB computes linear and non-linear power together.
+        if (self.matter_power_spectrum_type == "camb"
+                and self.baryons is not None):
+            pk = self._pk_nl.pop(DEFAULT_POWER_SPECTRUM)
+            try:
+                self._pk_nl[DEFAULT_POWER_SPECTRUM] = (
+                    self.baryons.include_baryonic_effects(self, pk))
+            except Exception:
+                self._pk_lin.pop(DEFAULT_POWER_SPECTRUM)
+                raise
+
     def _compute_nonlin_power(self):
         """Return the non-linear power spectrum."""
         self.compute_distances()
