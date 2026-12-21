@@ -1,8 +1,17 @@
+"""Benchmarks for the halo-model intrinsic alignment satellite profile.
+
+Tests the satellite shear Fourier profile against CosmoSIS, the
+one-halo GI and II angular power spectra against direct Simpson
+integration, and the satellite occupation normalization against
+the prescription of Fortuna et al. (2021).
+"""
+
 import numpy as np
 import pyccl as ccl
 
 
 def test_satellite_shear_profile():
+    """Tests the satellite shear profile, spectra and normalization."""
     k_arr, gamma_k_CosmoSIS = np.loadtxt(
         './benchmarks/data/satellite_shear_profile_cosmoSIS_dev.txt',
         unpack=True)

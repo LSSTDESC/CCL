@@ -327,25 +327,43 @@ class SatelliteShearHOD(HaloProfileHOD):
             return Nc*(1+Ns)
         return hmc.integrate_over_massfunc(integ, cosmo, a)
 
-    def gamma_I(self, r, r_vir):
-        '''
-        Returns the intrinsic satellite shear,
+    def gamma_I(
+        self,
+        cosmo: "pyccl.Cosmology",
+        r: float | np.ndarray,
+        r_vir: float | np.ndarray,
+    ) -> float | np.ndarray:
+        r"""Returns the radial intrinsic satellite shear.
 
         .. math::
-            \\gamma^I(r)=a_{1\\mathrm{h}}
-            \\left(\\frac{r}{r_\\mathrm{vir}}\\right)^b.
+            \gamma^I(r)=a_{1\mathrm{h}}
+            \left(\frac{r}{r_\mathrm{vir}}\right)^b.
 
-        If :math:`b` is 0, then only the value of the amplitude
-        :math:`a_\\mathrm{1h}` is returned. In addition, according to
-        `Fortuna et al. 2021 <https://arxiv.org/abs/2003.02700>`_, we
-        use a constant value of 0.06 Mpc for
-        :math:`r<0.06` Mpc and set a maximum of 0.3 for :math:`\\gamma^I(r)`.
-        '''
+        For nonzero :math:`b`, the radial distance is bounded below by
+        :math:`r_{\min}=0.06/h` Mpc and the shear is capped at 0.3,
+        following `Fortuna et al. 2021
+        <https://arxiv.org/abs/2003.02700>`_.
+        The minimum radius is interpreted as comoving and converted
+        from inverse-h Mpc to Mpc using the supplied cosmology.
+
+        For :math:`b=0`, the amplitude :math:`a_{1\mathrm{h}}`
+        is returned directly.
+
+        Args:
+            cosmo (:class:`~pyccl.cosmology.Cosmology`): Cosmology object.
+            r (:obj:`float` or `array`): Comoving radial distance in Mpc.
+            r_vir (:obj:`float` or `array`): Comoving virial radius in Mpc.
+
+        Returns:
+            (:obj:`float` or `array`): Dimensionless intrinsic satellite
+            shear.
+        """
         if self.b == 0:
             return self.a1h
         else:
             r_use = np.copy(np.atleast_1d(r))
-            r_use[r_use < 0.06] = 0.06
+            r_min = 0.06 / cosmo["h"]
+            r_use[r_use < r_min] = r_min
             if np.ndim(r_vir == 1):
                 r_vir = r_vir.reshape(len(r_vir), 1)
             # Do not output value higher than 0.3
@@ -369,7 +387,7 @@ class SatelliteShearHOD(HaloProfileHOD):
         rvir = self.mass_def.get_radius(cosmo, M_use, a) / a
         # Density profile from HOD class - truncated NFW
         u = self._usat_real(cosmo, r_use, M_use, a)
-        prof = self.gamma_I(r_use, rvir) * u
+        prof = self.gamma_I(cosmo, r_use, rvir) * u
 
         if np.ndim(r) == 0:
             prof = np.squeeze(prof, axis=-1)
