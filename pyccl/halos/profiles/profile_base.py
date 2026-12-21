@@ -5,7 +5,6 @@ import functools
 from typing import Callable
 
 import numpy as np
-from numpy.typing import ArrayLike, NDArray
 
 from ... import CCLAutoRepr, FFTLogParams, unlock_instance
 from ... import physical_constants as const
@@ -438,11 +437,8 @@ class HaloProfile(CCLAutoRepr):
             p_k_out = np.squeeze(p_k_out, axis=0)
         return p_k_out
 
-    def _projected_fftlog_wrap(
-            self, cosmo, r_t: ArrayLike, M: ArrayLike, a: float,
-            is_cumul2d: bool = False,
-            fourier: Callable[..., NDArray] | None = None,
-    ) -> NDArray:
+    def _projected_fftlog_wrap(self, cosmo, r_t, M, a,
+                               is_cumul2d=False, fourier=None):
         """Compute the projected profile using FFTLog.
 
         Args:

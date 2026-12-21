@@ -1,7 +1,6 @@
 __all__ = ("HaloProfileHOD",)
 
 import numpy as np
-from numpy.typing import ArrayLike, NDArray
 from scipy.special import sici, erf
 
 from . import HaloProfile
@@ -326,9 +325,7 @@ class HaloProfileHOD(HaloProfile):
             prof = np.squeeze(prof, axis=0)
         return prof
 
-    def _real(
-            self, cosmo, r: ArrayLike, M: ArrayLike, a: float,
-    ) -> NDArray:
+    def _real(self, cosmo, r, M, a):
         """Return the regular part of the real-space HOD profile."""
         r_use = np.atleast_1d(r)
         M_use = np.atleast_1d(M)
@@ -346,9 +343,7 @@ class HaloProfileHOD(HaloProfile):
             prof = np.squeeze(prof, axis=0)
         return prof
 
-    def _fourier_satellite(
-            self, cosmo, k: ArrayLike, M: ArrayLike, a: float,
-    ) -> NDArray:
+    def _fourier_satellite(self, cosmo, k, M, a):
         """Return the Fourier-space satellite contribution."""
         k_use = np.atleast_1d(k)
         M_use = np.atleast_1d(M)
@@ -366,16 +361,12 @@ class HaloProfileHOD(HaloProfile):
             prof = np.squeeze(prof, axis=0)
         return prof
 
-    def _projected(
-            self, cosmo, r: ArrayLike, M: ArrayLike, a: float,
-    ) -> NDArray:
+    def _projected(self, cosmo, r, M, a):
         """Return the projected satellite number density."""
         return self._projected_fftlog_wrap(
             cosmo, r, M, a, fourier=self._fourier_satellite)
 
-    def _cumul2d(
-            self, cosmo, r: ArrayLike, M: ArrayLike, a: float,
-    ) -> NDArray:
+    def _cumul2d(self, cosmo, r, M, a):
         """Return the mean enclosed projected galaxy number density."""
         r_use = np.atleast_1d(r)
         M_use = np.atleast_1d(M)
