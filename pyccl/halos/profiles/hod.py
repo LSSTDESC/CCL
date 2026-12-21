@@ -413,15 +413,9 @@ class HaloProfileHOD(HaloProfile):
         k_use = np.atleast_1d(k)
 
         Nc = self._Nc(M_use, a)
-        Ns = self._Ns(M_use, a)
         fc = self._fc(a)
-        # NFW profile
-        uk = self._usat_fourier(cosmo, k_use, M_use, a)
-
-        if self.ns_independent:
-            prof = Nc[:, None] * fc + Ns[:, None] * uk
-        else:
-            prof = Nc[:, None] * (fc + Ns[:, None] * uk)
+        prof = Nc[:, None] * fc + self._fourier_satellite(
+            cosmo, k_use, M_use, a)
 
         if np.ndim(k) == 0:
             prof = np.squeeze(prof, axis=-1)
