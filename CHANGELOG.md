@@ -27,6 +27,8 @@
   the input log-spacing. This affects `correlation` (`method='fftlog'`),
   `correlation_3d`, the RSD correlation multipoles, and halo profiles
   computed with FFTLog (#1383).
+- Fixed the Eisenstein–Hu transfer function for zero baryon density
+  (`Omega_b=0`), which previously caused a process abort (#1361).
 
 
 ## Build system
