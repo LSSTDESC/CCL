@@ -1,6 +1,9 @@
 # Unreleased
 
 ## Python library
+- Added `BaryonsMead20`, an HMCode 2020 baryonic feedback model
+  using CAMB, with configurable AGN feedback strength and
+  wavenumber extrapolation policies (#1278).
 - Require Python 3.11 or newer (drop support for Python 3.10).
 - Added `pyccl.baryons.fedeli14.BaryonsFedeli14`, a baryonic halo model
   based on [Fedeli (2014)](https://arxiv.org/abs/1401.2997),
