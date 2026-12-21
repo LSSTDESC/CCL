@@ -37,7 +37,9 @@ eh_struct* ccl_eh_struct_new(ccl_parameters *params, int wiggled) {
   Req=31.5*OBh2*1000./(eh->zeq*pow(th2p7,4));
   Rd=31.5*OBh2*1000./((1+eh->zdrag)*pow(th2p7,4));
   if(OBh2==0) {
-    // Analytical limit for zero baryon density.
+    // Analytical zero-baryon limit of EH98 Eq. 6
+    // (https://arxiv.org/abs/astro-ph/9709112),
+    // with Rd/Req = zeq/(1+zdrag) remaining finite (Eq. 5).
     eh->rsound=2*sqrt(6)/(3*eh->keq)*
       (sqrt(1+eh->zeq/(1+eh->zdrag))-1);
   }
