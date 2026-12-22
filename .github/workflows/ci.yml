@@ -138,7 +138,8 @@ jobs:
         uses: coverallsapp/github-action@v2
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          path-to-lcov: lcov.info
+          git-commit: ${{ github.event.pull_request.head.sha || github.sha }}
+          file: lcov.info
           parallel: true
           flag-name: py${{ matrix.python-version }}
 
@@ -150,6 +151,7 @@ jobs:
         uses: coverallsapp/github-action@v2
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
+          git-commit: ${{ github.event.pull_request.head.sha || github.sha }}
           parallel-finished: true
 
   lint:
