@@ -328,30 +328,39 @@ class SatelliteShearHOD(HaloProfileHOD):
         return hmc.integrate_over_massfunc(integ, cosmo, a)
 
     def gamma_I(self, r, r_vir):
-        '''
-        Returns the intrinsic satellite shear,
+        r"""Returns the radial intrinsic satellite shear.
 
         .. math::
-            \\gamma^I(r)=a_{1\\mathrm{h}}
-            \\left(\\frac{r}{r_\\mathrm{vir}}\\right)^b.
+            \gamma^I(r) = \min\left[
+            0.3, a_{1\mathrm{h}}
+            \left(\frac{\max(r,r_{\min})}{r_{\mathrm{vir}}}\right)^b
+            \right],
 
-        If :math:`b` is 0, then only the value of the amplitude
-        :math:`a_\\mathrm{1h}` is returned. In addition, according to
-        `Fortuna et al. 2021 <https://arxiv.org/abs/2003.02700>`_, we
-        use a constant value of 0.06 Mpc for
-        :math:`r<0.06` Mpc and set a maximum of 0.3 for :math:`\\gamma^I(r)`.
-        '''
+        where :math:`r_{\min}=0.06` Mpc. The shear is constant below
+        this radius and capped at 0.3, following
+        `Fortuna et al. 2021 <https://arxiv.org/abs/2003.02700>`_.
+
+        Args:
+            r (:obj:`float` or `array`): Comoving radial distance in Mpc.
+            r_vir (:obj:`float` or `array`): Comoving virial radius in Mpc.
+
+        Returns:
+            (:obj:`float` or `array`): Dimensionless intrinsic shear.
+            For nonzero :math:`b`, a one-dimensional virial radius
+            array defines the leading halo axis of the output.
+            For :math:`b=0`, returns the capped scalar amplitude.
+        """
         if self.b == 0:
-            return self.a1h
-        else:
-            r_use = np.copy(np.atleast_1d(r))
-            r_use[r_use < 0.06] = 0.06
-            if np.ndim(r_vir == 1):
-                r_vir = r_vir.reshape(len(r_vir), 1)
-            # Do not output value higher than 0.3
-            gamma_out = self.a1h * (r_use/r_vir) ** self.b
-            gamma_out[gamma_out > 0.3] = 0.3
-            return gamma_out
+            return min(self.a1h, 0.3)
+
+        r_use = np.maximum(np.atleast_1d(r).astype(float), 0.06)
+        r_vir = np.asarray(r_vir, dtype=float)
+
+        if r_vir.ndim == 1:
+            r_vir = r_vir[:, None]
+
+        gamma_out = self.a1h * (r_use / r_vir) ** self.b
+        return np.minimum(gamma_out, 0.3)
 
     def _real(self, cosmo, r, M, a):
         '''

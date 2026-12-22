@@ -799,6 +799,91 @@ def test_HaloProfile_abstractmethods():
         ccl.halos.HaloProfile()
 
 
+@pytest.mark.parametrize("dtype", [int, float])
+def test_IA_gamma_I_radius_floor(dtype):
+    """Tests that the radius floor works for integer and float inputs."""
+    cM = ccl.halos.ConcentrationDuffy08(mass_def="200m")
+    p = ccl.halos.SatelliteShearHOD(
+        concentration=cM, mass_def="200m", a1h=0.001, b=-2)
+
+    r = np.array([0, 1, 2], dtype=dtype)
+    original = r.copy()
+    expected = np.array([0.001 / 0.06**2, 0.001, 0.00025])
+
+    with np.errstate(divide="raise", invalid="raise"):
+        result = p.gamma_I(r, 1.0)
+
+    np.testing.assert_allclose(result, expected)
+    np.testing.assert_array_equal(r, original)
+
+
+@pytest.mark.parametrize("rvir", [1.0, [1.0, 2.0],
+                                  np.array([1.0, 2.0])])
+def test_IA_gamma_I_broadcasting(rvir):
+    """Tests that virial radius inputs are broadcast correctly."""
+    cM = ccl.halos.ConcentrationDuffy08(mass_def="200m")
+    p = ccl.halos.SatelliteShearHOD(
+        concentration=cM, mass_def="200m", a1h=0.001, b=-2)
+
+    r = np.array([0.1, 0.2])
+
+    if np.ndim(rvir) == 0:
+        expected = np.array([0.1, 0.025])
+    else:
+        expected = np.array([[0.1, 0.025], [0.3, 0.1]])
+
+    result = p.gamma_I(r, rvir)
+
+    assert result.shape == expected.shape
+    np.testing.assert_allclose(result, expected)
+
+
+def test_IA_gamma_I_radial_grid():
+    """Tests that halo-dependent radial grids are handled correctly."""
+    cM = ccl.halos.ConcentrationDuffy08(mass_def="200m")
+    p = ccl.halos.SatelliteShearHOD(
+        concentration=cM, mass_def="200m", a1h=0.001, b=-2)
+
+    r = np.array([[0.1, 0.2, 0.4], [0.2, 0.4, 0.8]])
+    rvir = np.array([1.0, 2.0])
+    expected = np.array([[0.1, 0.025, 0.00625],
+                         [0.1, 0.025, 0.00625]])
+
+    result = p.gamma_I(r, rvir)
+
+    assert result.shape == (2, 3)
+    np.testing.assert_allclose(result, expected)
+
+
+def test_IA_gamma_I_saturation():
+    """Tests that the intrinsic shear is capped at 0.3."""
+    cM = ccl.halos.ConcentrationDuffy08(mass_def="200m")
+    p = ccl.halos.SatelliteShearHOD(
+        concentration=cM, mass_def="200m", a1h=0.01, b=-2)
+
+    r = np.array([0.01, 0.06, 0.1, 1.0])
+    expected = np.array([0.3, 0.3, 0.3, 0.01])
+
+    np.testing.assert_allclose(p.gamma_I(r, 1.0), expected)
+
+
+@pytest.mark.parametrize("a1h, expected", [
+    (0.001, 0.001),
+    (0.3, 0.3),
+    (0.5, 0.3),
+])
+def test_IA_gamma_I_constant(a1h, expected):
+    """Tests that constant intrinsic shear respects the saturation limit."""
+    cM = ccl.halos.ConcentrationDuffy08(mass_def="200m")
+    p = ccl.halos.SatelliteShearHOD(
+        concentration=cM, mass_def="200m", a1h=a1h, b=0)
+
+    result = p.gamma_I([0.0, 0.1, 1.0], [1.0, 2.0])
+
+    assert np.ndim(result) == 0
+    np.testing.assert_allclose(result, expected)
+
+
 def test_IA_update():
     cM = ccl.halos.ConcentrationDuffy08(mass_def="200m")
     p = ccl.halos.SatelliteShearHOD(concentration=cM, mass_def="200m")
