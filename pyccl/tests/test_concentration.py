@@ -33,6 +33,16 @@ def test_Concentration_eq_repr_hash():
     assert check_eq_repr_hash(CM1.mass_def, CM3.mass_def, equal=False)
     assert check_eq_repr_hash(CM1, CM3, equal=False)
 
+    # Different concentration amplitudes must give distinct objects.
+    CM4 = ccl.halos.ConcentrationDuffy08(fc_bar=0.8)
+    CM5 = ccl.halos.ConcentrationDuffy08(fc_bar=0.8)
+    assert check_eq_repr_hash(CM1, CM4, equal=False)
+    assert check_eq_repr_hash(CM4, CM5)
+
+    p1 = ccl.halos.HaloProfileNFW(concentration=CM1, mass_def="200c")
+    p2 = ccl.halos.HaloProfileNFW(concentration=CM4, mass_def="200c")
+    assert check_eq_repr_hash(p1, p2, equal=False)
+
 
 @pytest.mark.parametrize('cM_class', CONCS)
 def test_cM_subclasses_smoke(cM_class):
@@ -93,3 +103,12 @@ def test_cM_from_string(name):
 def test_cM_from_string_raises():
     with pytest.raises(KeyError):
         ccl.halos.Concentration.from_name('Duffy09')
+
+
+@pytest.mark.parametrize("fc_bar", [
+    0., -0.5, np.nan, np.inf, -np.inf,
+])
+def test_duffy08_invalid_fc_bar(fc_bar):
+    """Tests that invalid Duffy08 concentration amplitudes raise."""
+    with pytest.raises(ValueError, match="finite and positive"):
+        ccl.halos.ConcentrationDuffy08(fc_bar=fc_bar)

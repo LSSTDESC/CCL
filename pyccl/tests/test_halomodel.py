@@ -50,3 +50,36 @@ def test_halomodel_choices_smoke(mf_c):
     assert np.all(np.isfinite(p2h))
     assert np.all(np.isfinite(pt))
     assert np.allclose(pt, p1h+p2h, atol=0)
+
+
+def test_duffy08_cross_profile():
+    """Test cross-correlations of NFW profiles with different fc_bar."""
+    a = 0.8
+    cosmo = ccl.CosmologyVanillaLCDM(
+        transfer_function="bbks",
+        matter_power_spectrum="linear",
+    )
+    c1 = ccl.halos.ConcentrationDuffy08(fc_bar=1.)
+    c2 = ccl.halos.ConcentrationDuffy08(fc_bar=0.8)
+
+    p1 = ccl.halos.HaloProfileNFW(
+        mass_def="200c", concentration=c1,
+    )
+    p2 = ccl.halos.HaloProfileNFW(
+        mass_def="200c", concentration=c2,
+    )
+
+    k = np.geomspace(0.01, 100., 32)
+    m = np.geomspace(1e10, 1e15, 16)
+
+    u1 = p1.fourier(cosmo, k, m, a)
+    u2 = p2.fourier(cosmo, k, m, a)
+
+    p2pt = ccl.halos.Profile2pt()
+    actual = p2pt.fourier_2pt(
+        cosmo, k, m, a, p1, prof2=p2,
+    )
+
+    np.testing.assert_allclose(
+        actual, u1 * u2, rtol=1e-12, atol=0,
+    )
