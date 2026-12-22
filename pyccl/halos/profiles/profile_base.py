@@ -136,6 +136,11 @@ class HaloProfile(CCLAutoRepr):
         Returns the 3D real-space value of the profile as a
         function of cosmology, radius, halo mass and scale factor.
 
+        .. math::
+           \\rho(r)=\\frac{1}{2\\pi^2}
+           \\int_0^\\infty \\mathrm{d}k\\, k^2\\,
+           \\rho(k)\\, j_0(k r)
+
         Args:
             cosmo (:class:`~pyccl.cosmology.Cosmology`): a Cosmology object.
             r (:obj:`float` or `array`): comoving radius in Mpc.
@@ -161,7 +166,7 @@ class HaloProfile(CCLAutoRepr):
         scale factor.
 
         .. math::
-           \\rho(k)=\\frac{1}{2\\pi^2} \\int dr\\, r^2\\,
+           \\rho(k)=4\\pi \\int_0^\\infty \\mathrm{d}r\\, r^2\\,
            \\rho(r)\\, j_0(k r)
 
         Args:
@@ -432,7 +437,22 @@ class HaloProfile(CCLAutoRepr):
             p_k_out = np.squeeze(p_k_out, axis=0)
         return p_k_out
 
-    def _projected_fftlog_wrap(self, cosmo, r_t, M, a, is_cumul2d=False):
+    def _projected_fftlog_wrap(self, cosmo, r_t, M, a,
+                               is_cumul2d=False, fourier=None):
+        """Compute the projected profile using FFTLog.
+
+        Args:
+            cosmo: Cosmology object.
+            r_t: Comoving projected radius in Mpc.
+            M: Halo mass in solar masses.
+            a: Scale factor.
+            is_cumul2d: Compute the mean enclosed projected profile.
+            fourier: Optional Fourier profile callable. If None, use
+                the Fourier profile of this instance when available.
+
+        Returns:
+            Projected or mean enclosed projected profile.
+        """
         # This computes Sigma(R) from the Fourier-space profile as:
         # Sigma(R) = \frac{1}{2\pi} \int dk k J_0(k R) \rho(k)
         r_t_use = np.atleast_1d(r_t)
@@ -449,9 +469,10 @@ class HaloProfile(CCLAutoRepr):
 
         sig_r_t_out = np.zeros([nM, r_t_use.size])
         # Compute Fourier-space profile
-        if getattr(self, "_fourier", None):
-            # Compute from `_fourier` if available.
-            p_fourier = self._fourier(cosmo, k_arr, M_use, a)
+        if fourier is None:
+            fourier = getattr(self, "_fourier", None)
+        if fourier:
+            p_fourier = fourier(cosmo, k_arr, M_use, a)
         else:
             # Compute with FFTLog otherwise.
             lpad = self.precision_fftlog['large_padding_2D']
