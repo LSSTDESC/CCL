@@ -14,9 +14,11 @@ include README.md
 prune adr
 prune doc
 prune readthedocs
+prune scripts
+prune .profiles
 prune .travis
 exclude .*
 exclude CMakePresets.json
 exclude pyccl/_ccllib.so
 exclude pyccl/ccllib.py
-global-exclude *.dSYM *.dSYM/**
+global-exclude *.dSYM *.dSYM/** *.trace *.trace/** perf.data perf.data.old

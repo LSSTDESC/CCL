@@ -41,6 +41,7 @@ def _compile_ccl(
     build_testing,
     target=None,
     forward_cmake_args=False,
+    export_compile_commands=False,
 ):
     if not _cache_matches(build_dir, ".", sys.executable):
         shutil.rmtree(build_dir)
@@ -53,6 +54,8 @@ def _compile_ccl(
         f"-DBUILD_TESTING={'ON' if build_testing else 'OFF'}",
         f"-DPython3_EXECUTABLE={sys.executable}",
     ]
+    if export_compile_commands:
+        cmd.append("-DCMAKE_EXPORT_COMPILE_COMMANDS=ON")
     if forward_cmake_args:
         cmake_args = os.environ.get("CMAKE_ARGS", "")
         if cmake_args:
@@ -142,6 +145,7 @@ class Build(_build):
                 download_deps=False,
                 build_testing=True,
                 target=None,
+                export_compile_commands=True,
             )
             _link_editable_outputs(build_dir)
             _build.run(self)
