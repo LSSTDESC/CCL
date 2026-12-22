@@ -150,6 +150,14 @@ parameters.
     splines used in the computation of the halo mass function.
   - ``LOGM_SPLINE_DELTA``: the step in base-10 logarithmic units for computing
     finite difference derivatives in the computation of the mass function.
+  - ``A_SPLINE_MINLOG_SM``: the minimum scale factor sampled when
+    constructing the spline used by :func:`~pyccl.power.sigmaM`.
+  - ``A_SPLINE_MIN_SM``: the scale factor at which the ``sigmaM`` spline
+    grid switches from logarithmic to linear spacing.
+  - ``A_SPLINE_NLOG_SM``: the number of logarithmically spaced scale-factor
+    points from ``A_SPLINE_MINLOG_SM`` to ``A_SPLINE_MIN_SM``, inclusive.
+  - ``A_SPLINE_NA_SM``: the number of linearly spaced scale-factor points
+    from ``A_SPLINE_MIN_SM`` to ``A_SPLINE_MAX``, inclusive.
   - ``A_SPLINE_NLOG_PK``: the number of logarithmically spaced bins between
     ``A_SPLINE_MINLOG_PK`` and ``A_SPLINE_MIN_PK``.
   - ``A_SPLINE_NA_PK``: the number of linearly spaced bins between
@@ -175,6 +183,14 @@ parameters.
     correlation function computations with FFTlog.
   - ``N_ELL_CORR``: the number of logarithmically spaced bins in angular
     wavenumber between ``ELL_MIN_CORR`` and ``ELL_MAX_CORR``.
+  - ``DLOGK_INTEGRATION``: the target spacing in :math:`\ln k` between
+    samples of the Limber integrand in :func:`~pyccl.cells.angular_cl`
+    when ``limber_integration_method='spline'``.
+  - ``DCHI_INTEGRATION``: the target spacing in comoving distance
+    :math:`\chi` (in Mpc) between samples of the Limber integrand in
+    :func:`~pyccl.covariances.angular_cl_cov_cNG` and
+    :func:`~pyccl.covariances.angular_cl_cov_SSC` when
+    ``integration_method='spline'``.
 
 The numerical accuracy of GSL computations is controlled by the following
 parameters.
