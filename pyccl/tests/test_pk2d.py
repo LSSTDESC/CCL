@@ -479,3 +479,27 @@ def test_pk2d_from_model_smoke():
     pk1 = ccl.Pk2D.from_model(cosmo, "bbks")
     pk2 = cosmo.get_linear_power()
     assert np.all(pk1.get_spline_arrays()[-1] == pk2.get_spline_arrays()[-1])
+
+
+@pytest.mark.parametrize("model", ["eisenstein_hu", "eisenstein_hu_nowiggles"])
+def test_pk2d_zero_baryons(model):
+    """Tests that the Eisenstein-Hu zero baryon limit is continuous."""
+    k = np.geomspace(1e-4, 1e2, 256)
+
+    def compute(omega_b):
+        cosmo = ccl.Cosmology(
+            Omega_c=0.3 - omega_b,
+            Omega_b=omega_b,
+            h=0.67,
+            n_s=0.96,
+            sigma8=0.81,
+            transfer_function=model,
+        )
+        return ccl.linear_matter_power(cosmo, k, 1.0)
+
+    pk_zero = compute(0.0)
+    pk_small = compute(1e-8)
+
+    assert np.all(np.isfinite(pk_zero))
+    assert np.all(pk_zero > 0)
+    assert np.allclose(pk_zero, pk_small, rtol=1e-6, atol=0)
