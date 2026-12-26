@@ -78,7 +78,22 @@ extensions = [
     'sphinx.ext.mathjax',
     'sphinx.ext.viewcode',
     'sphinx.ext.napoleon',
-    'sphinx_mdinclude']
+    'sphinx_mdinclude',
+    'myst_nb']
+
+# -- CCLX example notebooks ---------------------------------------------------
+# Fetched from the CCLX repository and executed with the installed pyccl by
+# cclx_notebooks.py (see its docstring for the environment variables);
+# myst-nb then renders the executed notebooks without re-executing them.
+sys.path.insert(0, this_dir)
+import cclx_notebooks  # noqa: E402
+
+cclx_notebooks.setup_notebooks(this_dir)
+nb_execution_mode = "off"
+# Heading levels inside the CCLX notebooks are not always consecutive; this
+# does not affect the rendering. Tracebacks of failed notebooks may not lex
+# as IPython tracebacks; they are then shown as plain text.
+suppress_warnings = ["myst.header", "misc.highlighting_failure"]
 
 autodoc_member_order = 'bysource'
 
@@ -117,7 +132,8 @@ language = 'en'
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
 # This patterns also effect to html_static_path and html_extra_path
-exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store']
+exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store',
+                    '**.ipynb_checkpoints']
 
 # The name of the Pygments (syntax highlighting) style to use.
 pygments_style = 'sphinx'
