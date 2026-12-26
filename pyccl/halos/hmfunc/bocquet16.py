@@ -57,8 +57,10 @@ class MassFuncBocquet16(MassFunc):
     def _M200c_M200m(self, cosmo, a):
         # Translates the parameters of M200c to those of M200m
         # for which the base Bocquet16 model is defined.
+        # Omega_m is the present-day value: the redshift dependence of the
+        # conversion is explicitly parametrized through z.
         z = 1/a - 1
-        Omega_m = cosmo.omega_x(a, "matter")
+        Omega_m = cosmo["Omega_m"]
         gamma0 = 3.54E-2 + Omega_m**0.09
         gamma1 = 4.56E-2 + 2.68E-2 / Omega_m
         gamma2 = 0.721 + 3.50E-2 / Omega_m
@@ -72,8 +74,10 @@ class MassFuncBocquet16(MassFunc):
     def _M500c_M200m(self, cosmo, a):
         # Translates the parameters of M500c to those of M200m
         # for which the base Bocquet16 model is defined.
+        # Omega_m is the present-day value: the redshift dependence of the
+        # conversion is explicitly parametrized through z.
         z = 1/a - 1
-        Omega_m = cosmo.omega_x(a, "matter")
+        Omega_m = cosmo["Omega_m"]
         alpha0 = 0.880 + 0.329 * Omega_m
         alpha1 = 1.00 + 4.31E-2 / Omega_m
         alpha2 = -0.365 + 0.254 / Omega_m

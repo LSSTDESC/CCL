@@ -102,6 +102,25 @@ def test_nM_bocquet_smoke(with_hydro):
             assert np.shape(n) == np.shape(m)
 
 
+@pytest.mark.parametrize('mdef', ['200c', '500c'])
+@pytest.mark.parametrize('z', [0.5, 1.0, 2.0])
+def test_nM_bocquet_mass_conversion(mdef, z):
+    # The M_Delta/M200m ratios used by Bocquet16 are fits to the mass
+    # conversion for NFW halos with the Duffy08 concentration (Section 3.2
+    # and Appendix A of the paper), accurate at the few percent level.
+    a = 1 / (1 + z)
+    M200m = np.geomspace(1E14, 1E15, 4)
+    translate = ccl.halos.mass_translator(
+        mass_in='200m', mass_out=mdef, concentration='Duffy08')
+    M_Delta = translate(COSMO, M200m, a)
+
+    nM = ccl.halos.MassFuncBocquet16(mass_def=mdef)
+    fit = {'200c': nM._M200c_M200m, '500c': nM._M500c_M200m}[mdef]
+    offset, slope = fit(COSMO, a)
+    ratio = offset + slope * np.log(M_Delta)
+    assert np.allclose(ratio, M_Delta / M200m, atol=0, rtol=0.07)
+
+
 @pytest.mark.parametrize('name', ['Press74', 'Tinker08',
                                   'Despali16', 'Angulo12'])
 def test_nM_from_string(name):
