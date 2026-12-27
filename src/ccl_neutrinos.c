@@ -186,7 +186,7 @@ double ccl_Omeganuh2(double a, int N_nu_mass, double* mnu, double T_CMB, double 
     // In this case, invoke the analytic massless limit:
     if (mnu[i] < 0.00017) {  // Limit taken from Lesgourges et al. 2012
       prefix_massless = NU_CONST  * Tnu * Tnu * Tnu * Tnu;
-      OmNuh2 = N_nu_mass*prefix_massless*7./8./a4 + OmNuh2;
+      OmNuh2 = prefix_massless*7./8./a4 + OmNuh2;
     } else {
        // For the true massive case:
        // Get mass over T (mass (eV) / ((kb eV/s/K) Tnu_eff (K))
