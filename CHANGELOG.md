@@ -31,6 +31,9 @@
   the input log-spacing. This affects `correlation` (`method='fftlog'`),
   `correlation_3d`, the RSD correlation multipoles, and halo profiles
   computed with FFTLog (#1383).
+- Fixed a redundant `N_nu_mass` multiplier inside the per-species loop
+  for massless neutrinos in `ccl_Omeganuh2` (`src/ccl_neutrinos.c`),
+  which counted each massless species `N_nu_mass` times.
 
 
 ## Build system
