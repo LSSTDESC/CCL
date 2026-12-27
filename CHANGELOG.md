@@ -34,7 +34,7 @@
 - Fixed `MassFuncBocquet16` for `200c` and `500c` masses at `z > 0`: the
   conversion factors from `200m` now use the present-day matter density
   parameter, as in the paper, instead of its value at redshift `z`. The mass
-  function was previously overestimated, e.g. by 20-35% at `z = 1`.
+  function was previously overestimated, e.g. by 20-35% at `z = 1` (#1396).
 
 
 ## Build system
