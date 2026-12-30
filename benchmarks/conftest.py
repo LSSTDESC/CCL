@@ -1,17 +1,7 @@
-"""Config file for pytest. Allow caching for faster test completion.
-`$ pytest tests/ --use-cache`
-"""
+"""Config file for the benchmarks."""
+from pathlib import Path
+
 import pytest
-
-
-def pytest_addoption(parser):
-    parser.addoption("--use-cache", action="store_true", help="Enable cache.")
-
-
-def pytest_generate_tests(metafunc):
-    if metafunc.config.getoption("use_cache"):
-        import pyccl
-        pyccl.Caching.enable()
 
 
 def _isitgr_unusable_reason():
@@ -26,6 +16,7 @@ def _isitgr_unusable_reason():
 
 
 _ISITGR_REASON = _isitgr_unusable_reason()
+_THIS_DIR = Path(__file__).parent
 _USES_ISITGR = {}
 
 
@@ -44,5 +35,8 @@ def pytest_collection_modifyitems(config, items):
         return
     skip = pytest.mark.skip(reason=_ISITGR_REASON)
     for item in items:
+        # `items` also holds the unit tests when both are run together.
+        if _THIS_DIR not in item.path.parents:
+            continue
         if _module_uses_isitgr(item.path):
             item.add_marker(skip)
